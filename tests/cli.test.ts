@@ -15,7 +15,7 @@ import { satisfies, skillRange } from "../src/cli/skill-version.js";
 import { createStore } from "../src/cli/store.js";
 import { fixture } from "./fixtures/external-api-v1.literal.js";
 
-const API = "https://api.cozeni.net";
+const API = "https://api.kuzila.jp";
 const APP = "https://cozeni.net";
 const START = Date.parse("2026-09-25T00:00:00.000Z");
 const version = JSON.parse(
@@ -471,7 +471,7 @@ describe("接続先の固定", () => {
 });
 
 describe("sandboxプロファイル", () => {
-  const SANDBOX_API = "https://api-sandbox.cozeni.net";
+  const SANDBOX_API = "https://api-sandbox.kuzila.jp";
   const SANDBOX_APP = "https://sandbox.cozeni.net";
   const sandboxKey = `cozeni_sk_sandbox_${"a".repeat(64)}`;
   const productionKey = `cozeni_sk_${"b".repeat(64)}`;
@@ -734,7 +734,7 @@ describe("認証とエラーの案内", () => {
     expect(code).toBe(5);
     const error = t.parsed().error;
     expect(error.code).toBe("network_unreachable");
-    expect(error.message).toContain("api.cozeni.net");
+    expect(error.message).toContain("api.kuzila.jp");
     expect(error.hint).toContain("Codex cloud");
     expect(error.hint).toContain("Claude Code on the web");
   });

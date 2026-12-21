@@ -1013,20 +1013,20 @@ describe("接続する環境", () => {
   };
   it("environmentで接続先を選び、どちらも無ければ本番", async () => {
     expect(await checked({ environment: "sandbox" })).toMatch(
-      /^https:\/\/api-sandbox\.cozeni\.net\/external\/v1\//,
+      /^https:\/\/api-sandbox\.kuzila\.jp\/external\/v1\//,
     );
     expect(await checked({ environment: "production" })).toMatch(
-      /^https:\/\/api\.cozeni\.net\/external\/v1\//,
+      /^https:\/\/api\.kuzila\.jp\/external\/v1\//,
     );
-    expect(await checked({})).toMatch(/^https:\/\/api\.cozeni\.net\//);
+    expect(await checked({})).toMatch(/^https:\/\/api\.kuzila\.jp\//);
   });
   it("apiOriginがその環境のオリジンと一致すれば使う", async () => {
     expect(
       await checked({
         environment: "sandbox",
-        apiOrigin: "https://api-sandbox.cozeni.net",
+        apiOrigin: "https://api-sandbox.kuzila.jp",
       }),
-    ).toMatch(/^https:\/\/api-sandbox\.cozeni\.net\//);
+    ).toMatch(/^https:\/\/api-sandbox\.kuzila\.jp\//);
   });
   it("不明な環境や、環境と食い違うapiOriginは作成時に拒否する", () => {
     expect(() =>
@@ -1037,7 +1037,7 @@ describe("接続する環境", () => {
     expect(() =>
       createCustomerClient({
         environment: "sandbox",
-        apiOrigin: "https://api.cozeni.net",
+        apiOrigin: "https://api.kuzila.jp",
       }),
     ).toThrow(CozeniError);
     expect(() =>

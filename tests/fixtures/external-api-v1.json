@@ -52,7 +52,7 @@
     "images": [
       {
         "id": "fil_0123456789abcdef0123456789abcdef",
-        "url": "https://api.cozeni.net/v1/product-images/fil_0123456789abcdef0123456789abcdef",
+        "url": "https://api.kuzila.jp/v1/product-images/fil_0123456789abcdef0123456789abcdef",
         "content_type": "image/png",
         "size_bytes": 482133
       }

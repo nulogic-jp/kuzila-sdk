@@ -139,7 +139,7 @@ describe("init", () => {
       sdk: { version, installed: true },
       skills: [{ path: ".agents/skills/cozeni-setup", status: "created" }],
       profile: "production",
-      api_origin: "https://api.cozeni.net",
+      api_origin: "https://api.kuzila.jp",
       app_origin: "https://cozeni.net",
       expected_creator_id: "cre_abc",
       next_step: "npx cozeni login",
@@ -164,7 +164,7 @@ describe("init", () => {
     expect(out).not.toContain("api_key");
     expect(t.parsed().data).toMatchObject({
       profile: "sandbox",
-      api_origin: "https://api-sandbox.cozeni.net",
+      api_origin: "https://api-sandbox.kuzila.jp",
       app_origin: "https://sandbox.cozeni.net",
       expected_creator_id: null,
       production_expected_creator_id: "cre_abc",
@@ -477,7 +477,7 @@ describe("init", () => {
     ).toBe(0);
     expect(t.parsed().data).toMatchObject({
       profile: "sandbox",
-      api_origin: "https://api-sandbox.cozeni.net",
+      api_origin: "https://api-sandbox.kuzila.jp",
       app_origin: "https://sandbox.cozeni.net",
       next_step: "npx cozeni login",
     });
@@ -489,7 +489,7 @@ describe("init", () => {
     });
   });
   it("sandboxの接続先も変えられない", async () => {
-    const t = cli({ env: { COZENI_API_ORIGIN: "https://api.cozeni.net" } });
+    const t = cli({ env: { COZENI_API_ORIGIN: "https://api.kuzila.jp" } });
     const { code } = await t.run(
       "init",
       "--creator",
@@ -624,7 +624,7 @@ describe("init", () => {
     const t = cli({
       env: {
         COZENI_API_KEY: "cozeni_env_secret",
-        COZENI_API_ORIGIN: "https://api.cozeni.net",
+        COZENI_API_ORIGIN: "https://api.kuzila.jp",
         NPM_TOKEN: "npm_user_token",
         PATH: "/usr/bin",
       },

@@ -95,8 +95,8 @@ export function origin(value: string): URL {
 }
 /** 環境ごとの既知のAPIオリジン。 */
 export const API_ORIGINS = {
-  production: "https://api.cozeni.net",
-  sandbox: "https://api-sandbox.cozeni.net",
+  production: "https://api.kuzila.jp",
+  sandbox: "https://api-sandbox.kuzila.jp",
 } as const;
 export type Environment = keyof typeof API_ORIGINS;
 /** 環境ごとの購入者面（購入・入場・購入者ポータル）のオリジン。管理画面とは別のホスト。 */

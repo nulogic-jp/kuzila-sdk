@@ -41,7 +41,7 @@ describe("認証情報の保存", () => {
   it("ディレクトリ0700・ファイル0600で書き、読み戻せる", async () => {
     const store = createStore({ XDG_CONFIG_HOME: home });
     await store.saveCredential("production", {
-      api_origin: "https://api.cozeni.net",
+      api_origin: "https://api.kuzila.jp",
       app_origin: "https://cozeni.net",
       api_key: "k",
       key_id: "key_1",
@@ -98,7 +98,7 @@ describe("安全でない保存状態の拒否", () => {
     });
     await expect(
       store.saveCredential("production", {
-        api_origin: "https://api.cozeni.net",
+        api_origin: "https://api.kuzila.jp",
         app_origin: "https://cozeni.net",
         api_key: "k",
         key_id: "key_1",

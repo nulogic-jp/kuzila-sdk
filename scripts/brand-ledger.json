@@ -5,7 +5,7 @@
       "display": 1
     },
     "README.md": {
-      "domain": 15,
+      "domain": 9,
       "display": 34
     },
     "SECURITY.md": {
@@ -18,7 +18,6 @@
       "display": 5
     },
     "examples/javascript-server/web-handler.test.mjs": {
-      "domain": 2,
       "display": 3
     },
     "examples/nextjs/.env.example": {
@@ -81,11 +80,9 @@
       "display": 2
     },
     "skills/cozeni-setup/SKILL.md": {
-      "domain": 1,
       "display": 45
     },
     "skills/cozeni-setup/references/javascript-server.md": {
-      "domain": 1,
       "display": 3
     },
     "skills/cozeni-setup/references/nextjs.md": {
@@ -93,7 +90,7 @@
       "display": 7
     },
     "src/cli/api.ts": {
-      "domain": 4,
+      "domain": 2,
       "display": 8
     },
     "src/cli/commands.ts": {
@@ -127,7 +124,7 @@
       "display": 12
     },
     "src/transport.ts": {
-      "domain": 4,
+      "domain": 2,
       "display": 1
     },
     "tests/check-brand.test.ts": {
@@ -136,39 +133,39 @@
       "display": 6
     },
     "tests/cli-init.test.ts": {
-      "domain": 8,
+      "domain": 3,
       "display": 6
     },
     "tests/cli-sandbox-flow.test.ts": {
-      "domain": 6,
+      "domain": 4,
       "display": 7
     },
     "tests/cli-store.test.ts": {
-      "domain": 4,
+      "domain": 2,
       "display": 5
     },
     "tests/cli.test.ts": {
-      "domain": 6,
+      "domain": 3,
       "display": 10
     },
     "tests/fixtures/README.md": {
       "display": 3
     },
     "tests/fixtures/external-api-v1.json": {
-      "domain": 6
+      "domain": 5
     },
     "tests/fixtures/external-api-v1.literal.ts": {
-      "domain": 6
+      "domain": 5
     },
     "tests/fixtures/openapi-external.json": {
       "display": 6
     },
     "tests/next.test.ts": {
-      "domain": 17,
+      "domain": 7,
       "display": 6
     },
     "tests/sdk.test.ts": {
-      "domain": 14
+      "domain": 8
     }
   }
 }

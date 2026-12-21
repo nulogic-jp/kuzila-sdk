@@ -247,14 +247,14 @@ test("COZENI_ENVIRONMENTで接続先を選び、不正な値なら起動時に�
   } finally {
     globalThis.fetch = originalFetch;
   }
-  assert.match(requested[0] ?? "", /^https:\/\/api-sandbox\.cozeni\.net\//);
+  assert.match(requested[0] ?? "", /^https:\/\/api-sandbox\.kuzila\.jp\//);
   assert.throws(() =>
     createWebHandler({ ...withoutOrigin, environment: "staging" }),
   );
   assert.throws(() =>
     createWebHandler({
       ...config,
-      apiOrigin: "https://api.cozeni.net",
+      apiOrigin: "https://api.kuzila.jp",
       environment: "sandbox",
     }),
   );

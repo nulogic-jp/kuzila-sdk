@@ -68,7 +68,7 @@ describe("cozeniProxy のハンドオフ", () => {
     );
     expect(fetch).toHaveBeenCalledTimes(1);
     expect(fetch.mock.calls[0]?.[0]).toBe(
-      "https://api.cozeni.net/external/v1/customer/handoff/exchange",
+      "https://api.kuzila.jp/external/v1/customer/handoff/exchange",
     );
     expect(response?.status).toBe(303);
     expect(response?.headers.get("location")).toBe(`${SITE}/members?x=1&y=2`);
@@ -231,7 +231,7 @@ describe("requireEntitlement(productId)", () => {
     api(() => json({ entitled: true }));
     await expect(requireEntitlement("prd_1")).resolves.toBeUndefined();
     expect(fetch.mock.calls[0]?.[0]).toBe(
-      "https://api.cozeni.net/external/v1/customer/entitlements/check",
+      "https://api.kuzila.jp/external/v1/customer/entitlements/check",
     );
     expect(fetch.mock.calls[0]?.[1]?.body).toBe(
       JSON.stringify({ product_id: "prd_1" }),
@@ -317,7 +317,7 @@ describe("portalRedirect(creatorId)", () => {
     );
     privateHeaders(response);
     expect(fetch.mock.calls[0]?.[0]).toBe(
-      "https://api.cozeni.net/external/v1/customer/portal-link",
+      "https://api.kuzila.jp/external/v1/customer/portal-link",
     );
     const init = fetch.mock.calls[0]?.[1] as RequestInit;
     expect(init.method).toBe("POST");
@@ -340,7 +340,7 @@ describe("portalRedirect(creatorId)", () => {
     const response = await portalRedirect(CREATOR);
     expect(response.status).toBe(302);
     expect(fetch.mock.calls[0]?.[0]).toBe(
-      "https://api-sandbox.cozeni.net/external/v1/customer/portal-link",
+      "https://api-sandbox.kuzila.jp/external/v1/customer/portal-link",
     );
     api(() => json({ url: `${PORTAL}?cozeni_portal_code=${CODE}` }));
     expect((await portalRedirect(CREATOR)).status).toBe(503);
@@ -464,7 +464,7 @@ describe("entitlement(productId)", () => {
 });
 
 describe("COZENI_ENVIRONMENT", () => {
-  const SANDBOX = "https://api-sandbox.cozeni.net";
+  const SANDBOX = "https://api-sandbox.kuzila.jp";
   it("sandboxならサンドボックスのAPIへ問い合わせる", async () => {
     vi.stubEnv("COZENI_ENVIRONMENT", "sandbox");
     api(() => json({ token: "buyer.jwt.token" }));
@@ -483,7 +483,7 @@ describe("COZENI_ENVIRONMENT", () => {
     api(() => json({ entitled: true }));
     await entitlement("prd_1");
     expect(String(fetch.mock.calls[0]?.[0])).toMatch(
-      /^https:\/\/api\.cozeni\.net\//,
+      /^https:\/\/api\.kuzila\.jp\//,
     );
   });
   it("不明な値なら問い合わせず、unavailableと503にして理由をログに出す", async () => {
@@ -507,7 +507,7 @@ describe("COZENI_ENVIRONMENT", () => {
   });
   it("COZENI_API_ORIGINが別の環境を指していれば問い合わせない", async () => {
     vi.stubEnv("COZENI_ENVIRONMENT", "sandbox");
-    vi.stubEnv("COZENI_API_ORIGIN", "https://api.cozeni.net");
+    vi.stubEnv("COZENI_API_ORIGIN", "https://api.kuzila.jp");
     vi.spyOn(console, "error").mockImplementation(() => {});
     api(() => json({ entitled: true }));
     expect(await entitlement("prd_1")).toEqual({
@@ -588,7 +588,7 @@ describe("機能フラグの3関数（COZENI_API_KEYを環境変数から読む�
       ],
     });
     expect(fetch.mock.calls[0]?.[0]).toBe(
-      "https://api-sandbox.cozeni.net/external/v1/customers/state",
+      "https://api-sandbox.kuzila.jp/external/v1/customers/state",
     );
     const init = fetch.mock.calls[0]?.[1] as RequestInit;
     expect(new Headers(init.headers).get("Authorization")).toBe(
@@ -599,7 +599,7 @@ describe("機能フラグの3関数（COZENI_API_KEYを環境変数から読む�
     api(() => json(state));
     await getCustomerState({ email: EMAIL });
     expect(fetch.mock.calls[0]?.[0]).toBe(
-      "https://api.cozeni.net/external/v1/customers/state",
+      "https://api.kuzila.jp/external/v1/customers/state",
     );
   });
   it("hasFeatureFlagは持っている商品ならgrantedとmetadataを返し、無ければ空で返す", async () => {
@@ -641,7 +641,7 @@ describe("機能フラグの3関数（COZENI_API_KEYを環境変数から読む�
       expiresAt: "2026-10-26T03:30:00.000Z",
     });
     expect(fetch.mock.calls[0]?.[0]).toBe(
-      "https://api-sandbox.cozeni.net/external/v1/checkout/sessions",
+      "https://api-sandbox.kuzila.jp/external/v1/checkout/sessions",
     );
   });
   it("COZENI_API_KEYが無ければinvalid_inputを投げ、通信せず、固定文を1回だけログに出す", async () => {

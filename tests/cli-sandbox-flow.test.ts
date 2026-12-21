@@ -7,9 +7,9 @@ import { type CliContext, run } from "../src/cli/run.js";
 import { createStore } from "../src/cli/store.js";
 import { fixture } from "./fixtures/external-api-v1.literal.js";
 
-const PROD_API = "https://api.cozeni.net";
+const PROD_API = "https://api.kuzila.jp";
 const PROD_APP = "https://cozeni.net";
-const SBX_API = "https://api-sandbox.cozeni.net";
+const SBX_API = "https://api-sandbox.kuzila.jp";
 const SBX_APP = "https://sandbox.cozeni.net";
 // 購入者面（checkout / enter）。本体は enter_url を CHECKOUT_BASE_URL から組み立てる（N-2）。
 const SBX_CHECKOUT = "https://checkout-sandbox.cozeni.net";
