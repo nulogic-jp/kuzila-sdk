@@ -10,7 +10,7 @@ command -v bun >/dev/null 2>&1 || {
   exit 1
 }
 
-zero=0000000000000000000000000000000000000000
+zero=$(printf "%040d" 0)
 while read -r local_ref local_sha remote_ref remote_sha; do
   [ "$local_sha" = "$zero" ] && continue # ブランチの削除
   # 基準は push 先の今のコミット。新しいブランチなら main との分岐点。

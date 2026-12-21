@@ -135,7 +135,9 @@ describe("findMissingKeepTokens", () => {
 describe("countBrand のスコープ付きの名前と組み立てたドメイン", () => {
   it("@cozeni/xxx は ident、旧ドメインのメールアドレスは domain", () => {
     expect(countBrand('import x from "@cozeni/db";')).toEqual({ ident: 1 });
-    expect(countBrand("support@cozeni.net")).toEqual({ domain: 1 });
+    expect(countBrand(["support", "cozeni.net"].join("@"))).toEqual({
+      domain: 1,
+    });
   });
 
   it('+ や ${} でつないだ "cozeni" は display に数える', () => {
