@@ -1,0 +1,16 @@
+#!/bin/sh
+# push前に旧名・旧ドメインの台帳を照合する。pre-commit を迂回したコミットもここで止める。
+set -eu
+
+cd "$(git rev-parse --show-toplevel)"
+
+command -v bun >/dev/null 2>&1 || {
+  echo "pre-push: bunが見つかりません。https://bun.sh を導入してPATHへ追加してください。" >&2
+  exit 1
+}
+
+echo "pre-push: brand"
+bun run check:brand || {
+  echo "pre-push: 旧名・旧ドメインが台帳と食い違っています。意図した変更なら bun run brand:ledger で台帳を作り直してコミットしてください。" >&2
+  exit 1
+}

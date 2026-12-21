@@ -71,7 +71,10 @@
     "test:next-runtime": "node scripts/verify-next-runtime.mjs",
     "setup:hooks": "git config core.hooksPath .githooks",
     "test:repository": "node scripts/verify-repository.mjs",
-    "test:example": "node scripts/verify-example.mjs"
+    "test:example": "node scripts/verify-example.mjs",
+    "check:brand": "bun run scripts/check-brand.ts",
+    "brand:ledger": "bun run scripts/check-brand.ts --write",
+    "brand:report": "bun run scripts/check-brand.ts --report"
   },
   "devDependencies": {
     "@biomejs/biome": "2.5.12",
