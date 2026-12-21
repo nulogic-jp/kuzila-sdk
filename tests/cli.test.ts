@@ -237,7 +237,7 @@ describe("login（Kuzila の接続先）", () => {
 describe("旧版が旧ドメインで保存したログイン", () => {
   const legacy = {
     api_origin: "https://api.cozeni.net", // brand-keep: 旧版の保存内容を再現する
-    app_origin: "https://cozeni.net", // brand-keep: 同上
+    app_origin: "https://cozeni.net", // brand-keep: 旧版の保存内容を再現する
   };
   it("そのまま新ドメインへキーを送って使える（origin_mismatch にしない）", async () => {
     await saveLogin(legacy);
@@ -269,6 +269,45 @@ describe("旧版が旧ドメインで保存したログイン", () => {
       "previous_key_not_revoked",
     );
     expect(revoked).toBe("Bearer cozeni_cli_old_secret");
+  });
+  it("新版でログインしても、保存ファイルは旧ドメインの値で書き、同じPCの旧版もそのまま使える", async () => {
+    const t = cli(({ path }) => {
+      if (path.endsWith("/cli/device-codes")) return json(deviceCode);
+      if (path.endsWith("/cli/tokens")) return json(token);
+      return json({}, 404);
+    });
+    await t.run("login", "--json");
+    expect((await t.run("login", "--complete", "--json")).code).toBe(0);
+    // 旧版（0.9.0）は保存された api_origin が https://api.cozeni.net と完全一致しないと origin_mismatch で止まる。
+    const saved = JSON.parse(
+      await readFile(join(home, "cozeni", "credentials.json"), "utf8"),
+    );
+    expect(saved.profiles.production).toMatchObject(legacy);
+    // 新版は新ドメインとして読む。
+    expect(
+      await createStore({ XDG_CONFIG_HOME: home }).loadCredential("production"),
+    ).toMatchObject({ api_origin: API, app_origin: APP });
+  });
+  it("旧版で始めたログインの手続きを、新版で最後まで通せる", async () => {
+    const t = cli(({ path }) => {
+      if (path === `${API}/external/v1/cli/device-codes`)
+        return json(deviceCode);
+      if (path === `${API}/external/v1/cli/tokens`) return json(token);
+      return json({}, 404);
+    });
+    await t.run("login", "--json");
+    const pendingPath = join(
+      home,
+      "cozeni",
+      "pending",
+      "login-production.json",
+    );
+    const pending = JSON.parse(await readFile(pendingPath, "utf8"));
+    await writeFile(pendingPath, JSON.stringify({ ...pending, ...legacy }), {
+      mode: 0o600,
+    });
+    expect((await t.run("login", "--complete", "--json")).code).toBe(0);
+    expect(t.calls.at(-1)?.path).toBe(`${API}/external/v1/cli/tokens`);
   });
   it("COZENI_API_ORIGIN に旧ドメインが残っていても production で使える", async () => {
     await saveLogin();

@@ -127,6 +127,17 @@ export function canonicalOrigin(value: string): string {
 }
 
 /**
+ * 新ドメインのオリジンなら、それに当たる旧ドメインのオリジンを返す。それ以外はそのまま返す。
+ * CLIの保存ファイルは旧版と共有するため、移行期間は旧ドメインの値で書き、旧版のCLIも同じログインを
+ * 使えるようにする（旧版は接続先が旧ドメインと完全一致しないと止まる）。読むときは canonicalOrigin で新ドメインに戻す。
+ */
+export function legacyOrigin(value: string): string {
+  for (const [legacy, current] of Object.entries(LEGACY_ORIGINS))
+    if (current === value) return legacy;
+  return value;
+}
+
+/**
  * 解決済みのAPIオリジンが既知の環境のものなら、その環境の購入者面のオリジンを返す。
  * 開発用の独自のオリジン（COZENI_API_ORIGIN など）では分からないので undefined。
  */

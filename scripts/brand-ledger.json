@@ -110,7 +110,7 @@
     },
     "tests/cli.test.ts": {
       "domain": 3,
-      "legacy": 2,
+      "legacy": 3,
       "display": 9
     },
     "tests/fixtures/README.md": {
