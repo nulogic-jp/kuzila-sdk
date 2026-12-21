@@ -4,6 +4,7 @@ import {
   countBrand,
   diffLedger,
   findFinalBlockers,
+  findIncreases,
   findMissingKeepTokens,
   KEEP_TOKENS,
 } from "../scripts/check-brand";
@@ -83,8 +84,69 @@ describe("findFinalBlockers", () => {
 });
 
 describe("findMissingKeepTokens", () => {
+  const all = KEEP_TOKENS.map((name) => ({
+    file: "src/a.ts",
+    text:
+      name === "cozeni_sk_"
+        ? "/^cozeni_sk_[0-9a-f]{64}$/"
+        : `const x = "${name}";`,
+  }));
+
   it("一括置換で消えた据え置き識別子を見つける", () => {
-    const text = KEEP_TOKENS.filter((t) => t !== "cozeni_customer").join("\n");
-    expect(findMissingKeepTokens([text])).toEqual(["cozeni_customer"]);
+    expect(
+      findMissingKeepTokens(
+        all.filter((s) => !s.text.includes('"cozeni_customer"')),
+      ),
+    ).toEqual(["cozeni_customer"]);
+  });
+
+  it("本番の接頭辞 cozeni_sk_ は cozeni_sk_sandbox_ と区別して探す", () => {
+    expect(
+      findMissingKeepTokens(
+        all.filter((s) => !s.text.startsWith("/^cozeni_sk_[")),
+      ),
+    ).toEqual(["cozeni_sk_"]);
+  });
+
+  it("README・SKILL（Markdown）やテストに残っていても合格にしない", () => {
+    expect(
+      findMissingKeepTokens([
+        ...all.filter((s) => !s.text.includes('"CozeniError"')),
+        { file: "README.md", text: "CozeniError" },
+      ]),
+    ).toEqual([]);
+  });
+});
+
+describe("findIncreases", () => {
+  it("台帳を作り直しても、基準から増えた配布物と設定の旧名・旧ドメインを返す", () => {
+    expect(
+      findIncreases(
+        { "README.md": { display: 1 } },
+        {
+          "README.md": { display: 2 },
+          "tests/a.test.ts": { domain: 3 },
+          "scripts/check-brand.ts": { display: 9 },
+        },
+      ),
+    ).toEqual([
+      { file: "README.md", category: "display", before: 1, after: 2 },
+    ]);
+  });
+});
+
+describe("countBrand の表記ゆれ", () => {
+  it("全角・半角カナ・小文字の単独語・二重エスケープも数え、引用した 'cozeni' は識別子", () => {
+    expect(countBrand("ＣＯＺＥＮＩ と ｺｾﾞﾆ と npx cozeni")).toEqual({
+      display: 3,
+    });
+    expect(countBrand('"checkout\\\\.cozeni\\\\.net"')).toEqual({ domain: 1 });
+    expect(countBrand("const name = 'cozeni';")).toEqual({ ident: 1 });
+  });
+
+  it("理由が4文字未満の brand-keep は印にしない", () => {
+    expect(countBrand("api.cozeni.net // brand-keep: x")).toEqual({
+      domain: 1,
+    });
   });
 });

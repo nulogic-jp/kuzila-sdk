@@ -13,9 +13,15 @@ command -v bun >/dev/null 2>&1 || {
 zero=0000000000000000000000000000000000000000
 while read -r local_ref local_sha remote_ref remote_sha; do
   [ "$local_sha" = "$zero" ] && continue # ブランチの削除
+  # 基準は push 先の今のコミット。新しいブランチなら main との分岐点。
+  if [ "$remote_sha" != "$zero" ] && git cat-file -e "$remote_sha" 2>/dev/null; then
+    base=$remote_sha
+  else
+    base=$(git merge-base "$local_sha" origin/main 2>/dev/null || true)
+  fi
   echo "pre-push: brand ($local_ref)"
-  bun run check:brand --ref "$local_sha" || {
-    echo "pre-push: $local_ref の旧名・旧ドメインが台帳と食い違っています。bun run brand:ledger で台帳を作り直してコミットしてください。" >&2
+  bun run check:brand --ref "$local_sha" ${base:+--base "$base"} || {
+    echo "pre-push: $local_ref の旧名・旧ドメインの照合に失敗しました（上の表示を見てください）。" >&2
     exit 1
   }
 done

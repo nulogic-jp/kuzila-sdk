@@ -29,7 +29,7 @@ echo "pre-commit: build"
 bun run build || fail "ビルドが失敗しました。"
 
 echo "pre-commit: brand"
-bun run check:brand ||
+bun run check:brand --base HEAD ||
   fail "旧名・旧ドメインが台帳と食い違っています。意図した変更なら bun run brand:ledger で台帳を作り直してください。"
 
 echo "pre-commit: test"

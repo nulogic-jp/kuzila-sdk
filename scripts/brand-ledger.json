@@ -1,46 +1,63 @@
 {
   "generatedBy": "bun run brand:ledger",
   "files": {
+    ".gitignore": {
+      "display": 1
+    },
     "README.md": {
       "domain": 15,
-      "display": 17
+      "display": 34
     },
     "SECURITY.md": {
-      "display": 1
+      "display": 4
     },
     "examples/javascript-server/README.md": {
       "display": 4
     },
     "examples/javascript-server/web-handler.mjs": {
-      "display": 2
+      "display": 5
     },
     "examples/javascript-server/web-handler.test.mjs": {
       "domain": 2,
-      "display": 1
+      "display": 3
     },
     "examples/nextjs/.env.example": {
       "display": 3
     },
+    "examples/nextjs/app/api/protected/route.ts": {
+      "display": 1
+    },
     "examples/nextjs/app/layout.tsx": {
       "display": 1
     },
-    "examples/nextjs/app/portal/route.ts": {
+    "examples/nextjs/app/members/actions.ts": {
       "display": 1
     },
+    "examples/nextjs/app/members/page.tsx": {
+      "display": 1
+    },
+    "examples/nextjs/app/page.tsx": {
+      "display": 1
+    },
+    "examples/nextjs/app/portal/route.ts": {
+      "display": 2
+    },
     "examples/nextjs/lib/cozeni.ts": {
-      "domain": 1
+      "domain": 1,
+      "display": 2
     },
     "examples/nextjs/proxy.ts": {
       "display": 1
     },
     "examples/nextjs/tests/security.test.ts": {
-      "domain": 2
+      "domain": 2,
+      "display": 1
     },
     "package.json": {
       "display": 1
     },
     "reserved/cozeni/README.md": {
-      "display": 2
+      "display": 3
     },
     "reserved/cozeni/bin/cozeni.js": {
       "display": 2
@@ -49,27 +66,31 @@
       "display": 1
     },
     "scripts/check-brand.ts": {
+      "domain": 1,
       "legacy": 2,
-      "display": 8
+      "display": 13
     },
     "scripts/forbidden-content.mjs": {
       "domain": 1,
-      "display": 1
+      "display": 2
     },
     "scripts/verify-next-runtime.mjs": {
       "display": 1
     },
+    "scripts/verify-package.mjs": {
+      "display": 2
+    },
     "skills/cozeni-setup/SKILL.md": {
       "domain": 1,
-      "display": 18
+      "display": 45
     },
     "skills/cozeni-setup/references/javascript-server.md": {
       "domain": 1,
-      "display": 2
+      "display": 3
     },
     "skills/cozeni-setup/references/nextjs.md": {
       "domain": 1,
-      "display": 6
+      "display": 7
     },
     "src/cli/api.ts": {
       "domain": 4,
@@ -81,49 +102,54 @@
     "src/cli/init.ts": {
       "display": 4
     },
+    "src/cli/invocation.ts": {
+      "display": 4
+    },
     "src/cli/login.ts": {
       "display": 2
     },
     "src/cli/main.ts": {
-      "display": 1
+      "display": 3
     },
     "src/cli/run.ts": {
       "display": 4
     },
     "src/cli/switch.ts": {
-      "display": 1
+      "display": 4
     },
     "src/cli/test-purchase.ts": {
-      "display": 5
+      "display": 6
     },
     "src/index.ts": {
       "display": 1
     },
     "src/next.ts": {
-      "display": 4
+      "display": 12
     },
     "src/transport.ts": {
       "domain": 4,
       "display": 1
     },
     "tests/check-brand.test.ts": {
-      "domain": 1,
-      "legacy": 2,
-      "display": 2
+      "domain": 3,
+      "legacy": 3,
+      "display": 6
     },
     "tests/cli-init.test.ts": {
       "domain": 8,
-      "display": 1
+      "display": 6
     },
     "tests/cli-sandbox-flow.test.ts": {
-      "domain": 6
+      "domain": 6,
+      "display": 7
     },
     "tests/cli-store.test.ts": {
-      "domain": 4
+      "domain": 4,
+      "display": 5
     },
     "tests/cli.test.ts": {
       "domain": 6,
-      "display": 1
+      "display": 10
     },
     "tests/fixtures/README.md": {
       "display": 3
@@ -135,11 +161,11 @@
       "domain": 6
     },
     "tests/fixtures/openapi-external.json": {
-      "display": 4
+      "display": 6
     },
     "tests/next.test.ts": {
       "domain": 17,
-      "display": 2
+      "display": 6
     },
     "tests/sdk.test.ts": {
       "domain": 14
