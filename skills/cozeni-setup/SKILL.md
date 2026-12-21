@@ -209,7 +209,7 @@ npx cozeni products restore <商品ID> --json                              # ア
 
 ## してはいけないこと
 
-- ログインで保存されたキー（`~/.config/cozeni/credentials.json`）を読まない。CLI のキーはサイトに書かない。機能フラグの商品だけは、利用者が発行した2権限のキーを利用者自身が `COZENI_API_KEY` に入れる（AI は値を読まない・書かない・`NEXT_PUBLIC_` にしない）。
+- ログインで保存されたキー（`~/.config/cozeni/credentials.json`）を読まない。CLI のキーはサイトに書かない。機能フラグの商品だけは、利用者が発行した2権限のキーを利用者自身が `COZENI_API_KEY` に入れる（AI は値を読まない・書かない・`NEXT_PUBLIC_` にしない）。 <!-- brand-keep: CLIの保存先は既存のログインを保つため据え置く -->
 - 商品IDや購入リンクを推測で書かない。CLI の出力を使う。
 - 利用者の同意なしに `--yes` を付けない。公開、デプロイ、本番の環境変数の変更をしない。
 - 決済画面を操作しない。テスト購入は `test-purchase` のコマンドでだけ行う。本番で実際の課金をしない。

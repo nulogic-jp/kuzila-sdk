@@ -126,7 +126,7 @@ TTYがあり、AIエージェントの実行環境（`CLAUDECODE`・`CURSOR_AGEN
 
 ### 既定のプロファイルとクリエイターの照合
 
-`init` は `$XDG_CONFIG_HOME/cozeni/config.json` に、既定のプロファイル（`default_profile`）と、プロファイルごとの期待するクリエイター（`expected_creator_id`）を保存します。秘密は含みません。
+`init` は `$XDG_CONFIG_HOME/cozeni/config.json` に、既定のプロファイル（`default_profile`）と、プロファイルごとの期待するクリエイター（`expected_creator_id`）を保存します。秘密は含みません。 <!-- brand-keep: CLIの保存先は既存のログインを保つため据え置く -->
 
 - `--profile` を省略すると、`default_profile`（無ければ `production`）を使います。`init` は `--profile` も `--creator` も省略した再実行では今の既定を引き継ぎ、`--creator` だけなら本番の管理画面のプロンプトの形（既定を `sandbox` にする）になります。
 - `production`（本番）と `sandbox`（サンドボックス）の接続先は固定で、`--api-origin`・`--app-origin`・`COZENI_API_ORIGIN` での変更を受け付けません。ログインでサーバーが返す環境がプロファイル名と違えば、キーを保存しません。それ以外のプロファイルは、`init` で `--api-origin` と `--app-origin` を必須にし、プロファイルと一緒に保存します。以後のコマンドでは省略できます（指定 → `COZENI_API_ORIGIN` → 保存した値の順）。保存済みのキーは、発行されたオリジンにしか送りません。
@@ -163,7 +163,7 @@ TTYがあり、AIエージェントの実行環境（`CLAUDECODE`・`CURSOR_AGEN
 
 ### 認証情報の保存先
 
-`$XDG_CONFIG_HOME/cozeni/`（未設定なら `~/.config/cozeni/`）に保存します。プロジェクトの中には置きません。
+`$XDG_CONFIG_HOME/cozeni/`（未設定なら `~/.config/cozeni/`）に保存します。プロジェクトの中には置きません。 <!-- brand-keep: CLIの保存先は既存のログインを保つため据え置く -->
 
 - `credentials.json`：プロファイルごとのキーと接続先。平文ですが、ディレクトリ0700・ファイル0600で書きます。
 - `config.json`：既定のプロファイルと、プロファイルごとの期待するクリエイター・接続先（`init` が書く）。秘密は含みませんが、同じ権限で書きます。

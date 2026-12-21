@@ -5,11 +5,12 @@
       "display": 1
     },
     "README.md": {
-      "legacy": 5,
-      "display": 14
+      "legacy": 8,
+      "display": 11
     },
     "SECURITY.md": {
-      "display": 3
+      "legacy": 2,
+      "display": 1
     },
     "examples/javascript-server/web-handler.mjs": {
       "display": 3
@@ -53,7 +54,7 @@
     "scripts/check-brand.ts": {
       "domain": 1,
       "legacy": 2,
-      "display": 13
+      "display": 15
     },
     "scripts/forbidden-content.mjs": {
       "domain": 1,
@@ -66,8 +67,8 @@
       "display": 2
     },
     "skills/cozeni-setup/SKILL.md": {
-      "legacy": 3,
-      "display": 26
+      "legacy": 4,
+      "display": 25
     },
     "skills/cozeni-setup/references/javascript-server.md": {
       "display": 1
@@ -94,9 +95,9 @@
       "legacy": 6
     },
     "tests/check-brand.test.ts": {
-      "domain": 3,
+      "domain": 4,
       "legacy": 3,
-      "display": 6
+      "display": 9
     },
     "tests/cli-init.test.ts": {
       "display": 6

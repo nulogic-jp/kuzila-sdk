@@ -84,13 +84,27 @@ describe("findFinalBlockers", () => {
 });
 
 describe("findMissingKeepTokens", () => {
-  const all = KEEP_TOKENS.map((name) => ({
-    file: "src/a.ts",
-    text:
-      name === "cozeni_sk_"
-        ? "/^cozeni_sk_[0-9a-f]{64}$/"
-        : `const x = "${name}";`,
-  }));
+  const all = [
+    ...KEEP_TOKENS.filter(
+      (name) => name !== "保存先のディレクトリ名 cozeni",
+    ).map((name) => ({
+      file: "src/a.ts",
+      text:
+        name === "cozeni_sk_"
+          ? "/^cozeni_sk_[0-9a-f]{64}$/"
+          : `const x = "${name}";`,
+    })),
+    { file: "src/cli/store.ts", text: 'return join(base, "cozeni");' },
+  ];
+
+  it("CLIの保存先のディレクトリ名を変えたら見つける", () => {
+    expect(
+      findMissingKeepTokens([
+        ...all.filter((s) => s.file !== "src/cli/store.ts"),
+        { file: "src/cli/store.ts", text: 'return join(base, "kuzila");' },
+      ]),
+    ).toEqual(["保存先のディレクトリ名 cozeni"]);
+  });
 
   it("一括置換で消えた据え置き識別子を見つける", () => {
     expect(
@@ -115,6 +129,22 @@ describe("findMissingKeepTokens", () => {
         { file: "README.md", text: "CozeniError" },
       ]),
     ).toEqual([]);
+  });
+});
+
+describe("countBrand のスコープ付きの名前と組み立てたドメイン", () => {
+  it("@cozeni/xxx は ident、旧ドメインのメールアドレスは domain", () => {
+    expect(countBrand('import x from "@cozeni/db";')).toEqual({ ident: 1 });
+    expect(countBrand("support@cozeni.net")).toEqual({ domain: 1 });
+  });
+
+  it('+ や ${} でつないだ "cozeni" は display に数える', () => {
+    expect(countBrand('const host = "cozeni" + ".net";')).toEqual({
+      display: 1,
+    });
+    expect(countBrand('const dir = join(base, "cozeni");')).toEqual({
+      ident: 1,
+    });
   });
 });
 

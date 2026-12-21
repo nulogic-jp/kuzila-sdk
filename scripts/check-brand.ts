@@ -66,6 +66,12 @@ export const KEEP_RULES: KeepRule[] = [
   word("COZENI_API_ORIGIN"),
   word("COZENI_SITE_ORIGIN"),
   word("CozeniError"),
+  // CLIの保存先。変えると既存のログインと設定が全部失われ、旧版との併用もできなくなる。
+  {
+    name: "保存先のディレクトリ名 cozeni",
+    pattern: /join\(base, "cozeni"\)/,
+    file: "src/cli/store.ts",
+  },
 ];
 /** 互換のため名前だけ並べた一覧（README の表と揃える）。 */
 export const KEEP_TOKENS = KEEP_RULES.map((rule) => rule.name);
@@ -95,8 +101,19 @@ export function countBrand(text: string): Counts {
       const token = match[0].replace(/[.\\-]+$/, "");
       const before = line[(match.index ?? 0) - 1];
       const after = line[(match.index ?? 0) + token.length];
-      const quoted = (before === "'" || before === '"') && after === before;
-      const category = classifyToken(token, line, quoted);
+      const start = match.index ?? 0;
+      // 前後を + や ${} でつないだもの（"cozeni" + ".net" など）は、組み立てたドメインかもしれないので値とみなさない。
+      const joined =
+        /(?:\+|\$\{)\s*$/.test(line.slice(0, start - 1)) ||
+        /^\s*(?:\+|\})/.test(line.slice(start + token.length + 1));
+      const quoted =
+        (before === "'" || before === '"') && after === before && !joined;
+      // @cozeni/xxx のようなスコープ付きパッケージ名は識別子（旧ドメインのメールアドレスは domain のまま）。
+      const scoped = before === "@" && after === "/";
+      const category =
+        scoped && !DOMAIN.test(token)
+          ? "ident"
+          : classifyToken(token, line, quoted);
       counts[category] = (counts[category] ?? 0) + 1;
     }
   }
@@ -374,7 +391,9 @@ function main(args: string[]) {
   // 照合は、コミットされる中身（既定はステージ）か、push・デプロイするコミット（--ref）で行う。
   // 一部だけステージしたときや、台帳の作り直しをステージし忘れたときも食い違いを止めるため。
   // --write と、--ref の無い --report だけは作業ツリーを数える。
-  const ref = argValue(args, "--ref");
+  // --final は切替前ゲートなので、未コミットの修正で通らないよう既定でも HEAD を数える。
+  const ref =
+    argValue(args, "--ref") ?? (args.includes("--final") ? "HEAD" : undefined);
   const base = argValue(args, "--base");
   const source: Source = ref
     ? { kind: "ref", ref }
