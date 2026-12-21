@@ -25,6 +25,18 @@ describe("countBrand", () => {
   });
 });
 
+describe("countBrand のすり抜けと誤検知", () => {
+  it("正規表現でエスケープした旧ドメインも domain に数える", () => {
+    expect(countBrand("const RE = /checkout\\.cozeni\\.net/;")).toEqual({
+      domain: 1,
+    });
+  });
+
+  it("別の語の末尾にある Cozeni（useCozeni など）は数えない", () => {
+    expect(countBrand("export function useCozeni() {}")).toEqual({});
+  });
+});
+
 describe("areaOf", () => {
   it("配布物（src・skills・examples・README）は利用者の領域", () => {
     for (const path of [

@@ -6,7 +6,8 @@
 // ident（識別子の一部）は据え置きが原則で、通常の開発でも増減するので台帳とは照合しない。
 // 代わりに、導入済みサイトが使う識別子（KEEP_TOKENS）がリポジトリから消えていないかを見る。
 //
-//   bun run check:brand            台帳と照合する（.githooks の pre-commit・pre-push から呼ぶ）
+//   bun run check:brand            ステージした中身を台帳と照合する（.githooks の pre-commit から呼ぶ）
+//   bun run check:brand --ref <sha> そのコミットの中身を照合する（.githooks の pre-push から呼ぶ）
 //   bun run brand:ledger           台帳を作り直す
 //   bun run brand:report           領域・分類ごとの残数を出す
 //   bun run brand:report --final   切替後に残してはいけない出現があれば失敗にする（切替前ゲート）
@@ -16,7 +17,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
 /**
- * domain: 旧ドメイン（cozeni.net / cozeni.jp）。切替で置き換える
+ * domain: 旧ドメイン（cozeni.net / cozeni.jp。正規表現でエスケープした形も含む）。切替で置き換える // brand-keep: 分類の説明
  * legacy: 旧ドメインと表示名のうち、同じ行に `brand-keep: 理由` を書いて意図的に残すもの（旧SDKの照合先など）
  * display: 単語としての「Cozeni」「COZENI」と、カタカナの「コゼニ」。画面・メール・文書の表示名
  * ident: 識別子の一部（cozeni_customer・CozeniError・COZENI_API_KEY・cozeni-sdk など）。原則据え置き
@@ -29,8 +30,10 @@ export type Area = "user" | "config" | "internal";
 const CATEGORIES: Category[] = ["domain", "legacy", "display", "ident"];
 /** 台帳と照合する分類。ident は照合しない。 */
 const GATED: Category[] = ["domain", "legacy", "display"];
-const TOKEN = /cozeni[\w.-]*|コゼニ/gi;
-const DOMAIN = /cozeni\.(?:net|jp)(?![\w-])/i;
+// 直前が英数字のもの（useCozeni など）は別の語の一部なので数えない。
+// 正規表現でエスケープしたドメイン（cozeni\\.net）も拾えるよう、語の中に \\ を含める。
+const TOKEN = /(?<![A-Za-z0-9])cozeni[\w.\\-]*|コゼニ/gi;
+const DOMAIN = /cozeni\\?\.(?:net|jp)(?![\w-])/i;
 const KEEP_MARKER = /brand-keep:\s*\S/;
 
 /**
@@ -66,7 +69,7 @@ export function countBrand(text: string): Counts {
   const counts: Counts = {};
   for (const line of text.split("\n")) {
     for (const match of line.matchAll(TOKEN)) {
-      const token = match[0].replace(/[.-]+$/, "");
+      const token = match[0].replace(/[.\\-]+$/, "");
       const category = classifyToken(token, line);
       counts[category] = (counts[category] ?? 0) + 1;
     }
@@ -172,25 +175,57 @@ export function findMissingKeepTokens(texts: string[]): string[] {
 
 const root = join(import.meta.dirname, "..");
 
-function scanRepository(): { counts: CountsByFile; keepSources: string[] } {
-  const listed = spawnSync("git", ["ls-files", "-z"], {
+/**
+ * 数える対象。index はコミットされる中身（ステージ済み）、ref はその時点のコミット、
+ * worktree は作業ツリー（台帳の作り直しと残数の報告）。
+ */
+export type Source =
+  | { kind: "index" }
+  | { kind: "ref"; ref: string }
+  | { kind: "worktree" };
+
+function git(args: string[]): string {
+  const result = spawnSync("git", args, {
     cwd: root,
     encoding: "utf8",
+    maxBuffer: 64 * 1024 * 1024,
   });
-  if (listed.status !== 0)
-    throw new Error(`git ls-files に失敗しました: ${listed.stderr}`);
+  if (result.status !== 0)
+    throw new Error(`git ${args[0]} に失敗しました: ${result.stderr}`);
+  return result.stdout;
+}
+
+function listFiles(source: Source): string[] {
+  const out =
+    source.kind === "ref"
+      ? git(["ls-tree", "-r", "-z", "--name-only", source.ref])
+      : git(["ls-files", "-z"]);
+  return out.split("\0").filter(Boolean).sort();
+}
+
+function readSource(source: Source, file: string): string | undefined {
+  try {
+    if (source.kind === "worktree")
+      return readFileSync(join(root, file), "utf8");
+    const spec = source.kind === "index" ? `:${file}` : `${source.ref}:${file}`;
+    return git(["show", spec]);
+  } catch {
+    return undefined; // 追跡中だが作業ツリーやステージから消したファイル
+  }
+}
+
+function scanRepository(source: Source): {
+  counts: CountsByFile;
+  keepSources: string[];
+} {
   const counts: CountsByFile = {};
   // 据え置き識別子の確認は、動くコード（user・config）だけを見る。この一覧そのものやテスト・文書に
   // 名前が残っていても、導入済みサイトとの互換は保てないため。
   const keepSources: string[] = [];
-  for (const file of listed.stdout.split("\0").filter(Boolean).sort()) {
+  for (const file of listFiles(source)) {
     if (!isScannable(file)) continue;
-    let text: string;
-    try {
-      text = readFileSync(join(root, file), "utf8");
-    } catch {
-      continue; // 追跡中だが作業ツリーで消したファイル
-    }
+    const text = readSource(source, file);
+    if (text === undefined) continue;
     const fileCounts = countBrand(text);
     if (Object.keys(fileCounts).length > 0) counts[file] = fileCounts;
     if (areaOf(file) !== "internal" && !file.startsWith("scripts/check-brand"))
@@ -199,11 +234,9 @@ function scanRepository(): { counts: CountsByFile; keepSources: string[] } {
   return { counts, keepSources };
 }
 
-function readLedger(): CountsByFile {
+function readLedger(source: Source): CountsByFile {
   try {
-    return (
-      JSON.parse(readFileSync(join(root, LEDGER_PATH), "utf8")).files ?? {}
-    );
+    return JSON.parse(readSource(source, LEDGER_PATH) ?? "{}").files ?? {};
   } catch {
     return {};
   }
@@ -239,7 +272,16 @@ function printSummary(counts: CountsByFile) {
 }
 
 function main(args: string[]) {
-  const { counts: actual, keepSources } = scanRepository();
+  const refIndex = args.indexOf("--ref");
+  // 照合は、コミットされる中身（既定はステージ）か、push するコミット（--ref）で行う。
+  // 一部だけステージしたときや、台帳の作り直しをステージし忘れたときも食い違いを止めるため。
+  const source: Source =
+    args.includes("--write") || args.includes("--report")
+      ? { kind: "worktree" }
+      : refIndex >= 0 && args[refIndex + 1]
+        ? { kind: "ref", ref: args[refIndex + 1] as string }
+        : { kind: "index" };
+  const { counts: actual, keepSources } = scanRepository(source);
 
   if (args.includes("--write")) {
     writeLedger(actual);
@@ -274,7 +316,7 @@ function main(args: string[]) {
     );
   }
 
-  const diffs = diffLedger(readLedger(), actual);
+  const diffs = diffLedger(readLedger(source), actual);
   if (diffs.length === 0) return failed ? 1 : 0;
 
   const increased = diffs.filter((d) => d.after > d.before);

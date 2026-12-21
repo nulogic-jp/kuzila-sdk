@@ -1,5 +1,6 @@
 #!/bin/sh
-# push前に旧名・旧ドメインの台帳を照合する。pre-commit を迂回したコミットもここで止める。
+# push前に、push するコミットの中身を旧名・旧ドメインの台帳と照合する。
+# pre-commit を迂回したコミットもここで止める。
 set -eu
 
 cd "$(git rev-parse --show-toplevel)"
@@ -9,8 +10,12 @@ command -v bun >/dev/null 2>&1 || {
   exit 1
 }
 
-echo "pre-push: brand"
-bun run check:brand || {
-  echo "pre-push: 旧名・旧ドメインが台帳と食い違っています。意図した変更なら bun run brand:ledger で台帳を作り直してコミットしてください。" >&2
-  exit 1
-}
+zero=0000000000000000000000000000000000000000
+while read -r local_ref local_sha remote_ref remote_sha; do
+  [ "$local_sha" = "$zero" ] && continue # ブランチの削除
+  echo "pre-push: brand ($local_ref)"
+  bun run check:brand --ref "$local_sha" || {
+    echo "pre-push: $local_ref の旧名・旧ドメインが台帳と食い違っています。bun run brand:ledger で台帳を作り直してコミットしてください。" >&2
+    exit 1
+  }
+done

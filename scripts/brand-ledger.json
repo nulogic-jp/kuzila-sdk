@@ -15,7 +15,7 @@
       "display": 2
     },
     "examples/javascript-server/web-handler.test.mjs": {
-      "domain": 1,
+      "domain": 2,
       "display": 1
     },
     "examples/nextjs/.env.example": {
@@ -49,10 +49,11 @@
       "display": 1
     },
     "scripts/check-brand.ts": {
-      "domain": 2,
+      "legacy": 2,
       "display": 8
     },
     "scripts/forbidden-content.mjs": {
+      "domain": 1,
       "display": 1
     },
     "scripts/verify-next-runtime.mjs": {
@@ -108,7 +109,7 @@
     "tests/check-brand.test.ts": {
       "domain": 1,
       "legacy": 2,
-      "display": 1
+      "display": 2
     },
     "tests/cli-init.test.ts": {
       "domain": 8,
@@ -137,11 +138,11 @@
       "display": 4
     },
     "tests/next.test.ts": {
-      "domain": 16,
+      "domain": 17,
       "display": 2
     },
     "tests/sdk.test.ts": {
-      "domain": 10
+      "domain": 14
     }
   }
 }
