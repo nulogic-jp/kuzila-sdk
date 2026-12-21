@@ -90,6 +90,9 @@
     "src/next.ts": {
       "display": 8
     },
+    "src/transport.ts": {
+      "legacy": 6
+    },
     "tests/check-brand.test.ts": {
       "domain": 3,
       "legacy": 3,
@@ -105,7 +108,8 @@
       "display": 5
     },
     "tests/cli.test.ts": {
-      "domain": 2,
+      "domain": 3,
+      "legacy": 2,
       "display": 9
     },
     "tests/fixtures/README.md": {
@@ -116,6 +120,10 @@
     },
     "tests/next.test.ts": {
       "display": 6
+    },
+    "tests/sdk.test.ts": {
+      "domain": 1,
+      "legacy": 2
     }
   }
 }

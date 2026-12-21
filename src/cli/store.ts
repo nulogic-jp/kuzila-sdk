@@ -6,6 +6,7 @@ import { constants } from "node:fs";
 import { lstat, mkdir, open, readdir, rename, unlink } from "node:fs/promises";
 import { homedir } from "node:os";
 import { isAbsolute, join } from "node:path";
+import { canonicalOrigin } from "../transport.js";
 import { CliError } from "./errors.js";
 import { CLI, INIT_CLI } from "./invocation.js";
 
@@ -278,6 +279,11 @@ export function createStore(env: Record<string, string | undefined>) {
           (entry.app_origin !== undefined && !isOrigin(entry.app_origin))
         )
           throw invalidConfig();
+        // 旧版が旧ドメインで保存した接続先は、新ドメインのものとして読む。
+        if (entry.api_origin !== undefined)
+          entry.api_origin = canonicalOrigin(entry.api_origin);
+        if (entry.app_origin !== undefined)
+          entry.app_origin = canonicalOrigin(entry.app_origin);
       }
       return file as Config;
     },
@@ -286,7 +292,13 @@ export function createStore(env: Record<string, string | undefined>) {
     },
     async loadCredential(profile: string): Promise<Credential | undefined> {
       const entry = (await loadAll()).profiles[profile];
-      return isCredential(entry) ? entry : undefined;
+      if (!isCredential(entry)) return undefined;
+      // 旧版が旧ドメインで保存したログインは、新ドメインのものとして読む（同じキーが新ホストでも使える）。
+      return {
+        ...entry,
+        api_origin: canonicalOrigin(entry.api_origin),
+        app_origin: canonicalOrigin(entry.app_origin),
+      };
     },
     async saveCredential(profile: string, credential: Credential) {
       const file = await loadAll();

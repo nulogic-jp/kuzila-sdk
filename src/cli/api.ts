@@ -4,6 +4,7 @@ import { createManagementClient } from "../index.js";
 import {
   CHECKOUT_ORIGINS,
   CozeniError,
+  canonicalOrigin,
   origin,
   type Send,
   transport,
@@ -125,14 +126,23 @@ export function resolveProfile(
       ? { expectedCreatorId: saved.expected_creator_id }
       : {}),
   };
-  const api = options["api-origin"] ?? env.COZENI_API_ORIGIN;
-  const app = options["app-origin"];
+  // 旧ドメインの値（古い COZENI_API_ORIGIN など）は新ドメインとして扱う。
+  const rawApi = options["api-origin"] ?? env.COZENI_API_ORIGIN;
+  const rawApp = options["app-origin"];
+  const api =
+    rawApi === undefined
+      ? undefined
+      : canonicalOrigin(normalized(rawApi, "--api-origin / COZENI_API_ORIGIN"));
+  const app =
+    rawApp === undefined
+      ? undefined
+      : canonicalOrigin(normalized(rawApp, "--app-origin"));
   const fixed = fixedProfile(name);
   if (fixed) {
     // 固定プロファイルの接続先は変えられない。同じ値の指定だけは受け付ける。
     if (
-      (api !== undefined && normalized(api, "接続先") !== fixed.apiOrigin) ||
-      (app !== undefined && normalized(app, "--app-origin") !== fixed.appOrigin)
+      (api !== undefined && api !== fixed.apiOrigin) ||
+      (app !== undefined && app !== fixed.appOrigin)
     )
       throw new CliError(
         "invalid_input",
@@ -151,12 +161,8 @@ export function resolveProfile(
   return {
     ...common,
     fixed: false,
-    apiOrigin:
-      api === undefined
-        ? saved?.api_origin
-        : normalized(api, "--api-origin / COZENI_API_ORIGIN"),
-    appOrigin:
-      app === undefined ? saved?.app_origin : normalized(app, "--app-origin"),
+    apiOrigin: api ?? saved?.api_origin,
+    appOrigin: app ?? saved?.app_origin,
   };
 }
 

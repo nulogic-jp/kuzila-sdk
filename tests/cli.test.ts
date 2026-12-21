@@ -234,6 +234,54 @@ describe("login（Kuzila の接続先）", () => {
   });
 });
 
+describe("旧版が旧ドメインで保存したログイン", () => {
+  const legacy = {
+    api_origin: "https://api.cozeni.net", // brand-keep: 旧版の保存内容を再現する
+    app_origin: "https://cozeni.net", // brand-keep: 同上
+  };
+  it("そのまま新ドメインへキーを送って使える（origin_mismatch にしない）", async () => {
+    await saveLogin(legacy);
+    const t = cli(({ path }) =>
+      path === "https://api.kuzila.jp/external/v1/account"
+        ? json(account)
+        : json({}, 404),
+    );
+    expect((await t.run("whoami", "--json")).code).toBe(0);
+    expect(t.calls.map((call) => new URL(call.path).origin)).toEqual([
+      "https://api.kuzila.jp",
+    ]);
+  });
+  it("ログインし直すと、旧版で保存したキーも失効させる", async () => {
+    await saveLogin({ ...legacy, api_key: "cozeni_cli_old_secret" });
+    let revoked: string | null = null;
+    const t = cli(({ path, headers }) => {
+      if (path.endsWith("/cli/device-codes")) return json(deviceCode);
+      if (path.endsWith("/cli/tokens")) return json(token);
+      if (path.endsWith("/cli/logout")) {
+        revoked = headers.get("Authorization");
+        return new Response(null, { status: 204 });
+      }
+      return json({}, 404);
+    });
+    await t.run("login", "--json");
+    expect((await t.run("login", "--complete", "--json")).code).toBe(0);
+    expect(t.parsed().data.warnings ?? []).not.toContain(
+      "previous_key_not_revoked",
+    );
+    expect(revoked).toBe("Bearer cozeni_cli_old_secret");
+  });
+  it("COZENI_API_ORIGIN に旧ドメインが残っていても production で使える", async () => {
+    await saveLogin();
+    const t = cli(() => json(account), {
+      env: { COZENI_API_ORIGIN: "https://api.cozeni.net" }, // brand-keep: 旧版の設定を再現する
+    });
+    expect((await t.run("whoami", "--json")).code).toBe(0);
+    expect(new URL(t.calls[0]?.path ?? "").origin).toBe(
+      "https://api.kuzila.jp",
+    );
+  });
+});
+
 describe("login（2段階）", () => {
   it("非対話ではデバイスコードを出してすぐ終了し、待ち状態を0600で保存する", async () => {
     const t = cli(() => json(deviceCode), { env: { CLAUDECODE: "1" } });

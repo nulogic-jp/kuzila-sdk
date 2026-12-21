@@ -1028,6 +1028,37 @@ describe("接続する環境", () => {
       }),
     ).toMatch(/^https:\/\/api-sandbox\.kuzila\.jp\//);
   });
+  it("旧ドメインのapiOrigin（古いCOZENI_API_ORIGIN）は新ドメインとして扱い、環境と食い違いにしない", async () => {
+    expect(
+      await checked({
+        environment: "production",
+        apiOrigin: "https://api.cozeni.net", // brand-keep: 旧ドメインの値の読み替えを確かめる
+      }),
+    ).toMatch(/^https:\/\/api\.kuzila\.jp\/external\/v1\//);
+    expect(
+      await checked({
+        environment: "sandbox",
+        apiOrigin: "https://api-sandbox.cozeni.net", // brand-keep: 同上
+      }),
+    ).toMatch(/^https:\/\/api-sandbox\.kuzila\.jp\//);
+  });
+  it("旧ドメインのapiOriginだけでも、ポータルのURLを新しい購入者面で照合する", async () => {
+    const creatorId = "cre_0123456789abcdef0123456789abcdef";
+    const good = `https://checkout.kuzila.jp/portal/${creatorId}?cozeni_portal_code=${"a1".repeat(32)}`;
+    const client = (url: string) =>
+      createCustomerClient({
+        apiOrigin: "https://api.cozeni.net", // brand-keep: 旧ドメインの値の読み替えを確かめる
+        fetch: vi.fn().mockResolvedValue(ok({ url })),
+      });
+    await expect(
+      client(good).createPortalLink({ cookieHeader: "cozeni_customer=a.b.c" }),
+    ).resolves.toEqual({ url: good });
+    await expect(
+      client(
+        good.replace("checkout.kuzila.jp", "evil.example"),
+      ).createPortalLink({ cookieHeader: "cozeni_customer=a.b.c" }),
+    ).rejects.toMatchObject({ code: "invalid_response" });
+  });
   it("不明な環境や、環境と食い違うapiOriginは作成時に拒否する", () => {
     expect(() =>
       createCustomerClient({
