@@ -101,8 +101,8 @@ export const API_ORIGINS = {
 export type Environment = keyof typeof API_ORIGINS;
 /** 環境ごとの購入者面（購入・入場・購入者ポータル）のオリジン。管理画面とは別のホスト。 */
 export const CHECKOUT_ORIGINS = {
-  production: "https://checkout.cozeni.net",
-  sandbox: "https://checkout-sandbox.cozeni.net",
+  production: "https://checkout.kuzila.jp",
+  sandbox: "https://checkout-sandbox.kuzila.jp",
 } as const satisfies Record<Environment, string>;
 
 /**

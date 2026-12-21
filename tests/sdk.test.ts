@@ -639,8 +639,8 @@ describe("購入者ポータルへのリンク（createPortalLink）", () => {
     ).rejects.toMatchObject({ code: "invalid_response" });
   });
   it.each([
-    ["production", "https://checkout.cozeni.net"],
-    ["sandbox", "https://checkout-sandbox.cozeni.net"],
+    ["production", "https://checkout.kuzila.jp"],
+    ["sandbox", "https://checkout-sandbox.kuzila.jp"],
   ] as const)(
     "既知の環境(%s)では購入者面のオリジン以外のURLを返さない",
     async (environment, checkout) => {
@@ -657,8 +657,8 @@ describe("購入者ポータルへのリンク（createPortalLink）", () => {
       for (const other of [
         "https://evil.example",
         environment === "production"
-          ? "https://checkout-sandbox.cozeni.net"
-          : "https://checkout.cozeni.net",
+          ? "https://checkout-sandbox.kuzila.jp"
+          : "https://checkout.kuzila.jp",
       ])
         await expect(client(url(other))).rejects.toMatchObject({
           code: "invalid_response",
@@ -834,8 +834,8 @@ describe("機能フラグ（購入画面の作成・購入者の照会）", () =
     }
   });
   it.each([
-    ["production", "https://checkout.cozeni.net"],
-    ["sandbox", "https://checkout-sandbox.cozeni.net"],
+    ["production", "https://checkout.kuzila.jp"],
+    ["sandbox", "https://checkout-sandbox.kuzila.jp"],
   ] as const)(
     "createCheckoutは既知の環境(%s)では購入者面のオリジン以外のURLを返さない",
     async (environment, checkout) => {
@@ -852,8 +852,8 @@ describe("機能フラグ（購入画面の作成・購入者の照会）", () =
       for (const other of [
         "https://evil.example",
         environment === "production"
-          ? "https://checkout-sandbox.cozeni.net"
-          : "https://checkout.cozeni.net",
+          ? "https://checkout-sandbox.kuzila.jp"
+          : "https://checkout.kuzila.jp",
       ])
         await expect(call(url(other))).rejects.toMatchObject({
           code: "invalid_response",

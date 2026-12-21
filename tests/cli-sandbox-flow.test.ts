@@ -12,7 +12,7 @@ const PROD_APP = "https://cozeni.net";
 const SBX_API = "https://api-sandbox.kuzila.jp";
 const SBX_APP = "https://sandbox.cozeni.net";
 // 購入者面（checkout / enter）。本体は enter_url を CHECKOUT_BASE_URL から組み立てる（N-2）。
-const SBX_CHECKOUT = "https://checkout-sandbox.cozeni.net";
+const SBX_CHECKOUT = "https://checkout-sandbox.kuzila.jp";
 const SITE = "http://localhost:3000";
 const START = Date.parse("2026-10-06T00:00:00.000Z");
 const PRODUCT_ID = `prd_${"0".repeat(32)}`;
@@ -796,7 +796,7 @@ describe("test-purchase", () => {
   it.each([
     [
       "本番の購入者面",
-      `https://checkout.cozeni.net/enter?product_id=${PRODUCT_ID}`,
+      `https://checkout.kuzila.jp/enter?product_id=${PRODUCT_ID}`,
     ],
     ["サンドボックスの管理画面", `${SBX_APP}/enter?product_id=${PRODUCT_ID}`],
   ])(

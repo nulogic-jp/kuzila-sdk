@@ -77,7 +77,7 @@ export async function GET() {
 CLI が返した購入リンクを `<a>` で置くだけ。ルートも秘密も要らない。
 
 ```tsx
-<a href="https://checkout.cozeni.net/checkout/...">購入する</a>
+<a href="https://checkout.kuzila.jp/checkout/...">購入する</a>
 ```
 
 ## 5. 購入者ポータルへのボタン（利用者が求めたときだけ）

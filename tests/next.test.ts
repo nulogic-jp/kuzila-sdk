@@ -31,7 +31,7 @@ import {
 } from "../src/next.js";
 
 const SITE = "https://creator.example";
-const ENTER = "https://checkout.cozeni.net/enter?product_id=prd_1";
+const ENTER = "https://checkout.kuzila.jp/enter?product_id=prd_1";
 let fetch: ReturnType<typeof vi.fn>;
 function api(respond: (path: string, body: unknown) => Response) {
   fetch = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
@@ -296,7 +296,7 @@ describe("requireEntitlement(productId)", () => {
 describe("portalRedirect(creatorId)", () => {
   const CREATOR = "cre_0123456789abcdef0123456789abcdef";
   const CODE = "b2".repeat(32);
-  const PORTAL = `https://checkout.cozeni.net/portal/${CREATOR}`;
+  const PORTAL = `https://checkout.kuzila.jp/portal/${CREATOR}`;
   const error = (code: string, status: number) =>
     json({ error: { code, message: "x", request_id: "req_1" } }, status);
   const privateHeaders = (response: Response) => {
@@ -335,7 +335,7 @@ describe("portalRedirect(creatorId)", () => {
   it("サンドボックスでは購入者面のオリジンもサンドボックスのものだけを受け付ける", async () => {
     vi.stubEnv("COZENI_ENVIRONMENT", "sandbox");
     state.cookies.set("cozeni_customer", "a.b.c");
-    const sandboxPortal = `https://checkout-sandbox.cozeni.net/portal/${CREATOR}`;
+    const sandboxPortal = `https://checkout-sandbox.kuzila.jp/portal/${CREATOR}`;
     api(() => json({ url: `${sandboxPortal}?cozeni_portal_code=${CODE}` }));
     const response = await portalRedirect(CREATOR);
     expect(response.status).toBe(302);
@@ -361,7 +361,7 @@ describe("portalRedirect(creatorId)", () => {
     );
     vi.stubEnv("COZENI_ENVIRONMENT", "sandbox");
     expect((await portalRedirect(CREATOR)).headers.get("location")).toBe(
-      `https://checkout-sandbox.cozeni.net/portal/${CREATOR}`,
+      `https://checkout-sandbox.kuzila.jp/portal/${CREATOR}`,
     );
   });
   it("COZENI_API_ORIGINで独自の接続先を使うときは購入者面が分からないので、401で返しリダイレクトしない", async () => {
@@ -391,7 +391,7 @@ describe("portalRedirect(creatorId)", () => {
       "別の販売者のポータル",
       () =>
         json({
-          url: `https://checkout.cozeni.net/portal/cre_other?cozeni_portal_code=${CODE}`,
+          url: `https://checkout.kuzila.jp/portal/cre_other?cozeni_portal_code=${CODE}`,
         }),
     ],
   ])("%sでは503を返し、再入場へ変換しない", async (_label, respond) => {
@@ -408,7 +408,7 @@ describe("portalRedirect(creatorId)", () => {
     state.cookies.set("cozeni_customer", "a.b.c");
     api(() =>
       json({
-        url: `https://checkout.cozeni.net/portal/cre_other?cozeni_portal_code=${CODE}`,
+        url: `https://checkout.kuzila.jp/portal/cre_other?cozeni_portal_code=${CODE}`,
       }),
     );
     expect((await portalRedirect(CREATOR)).status).toBe(503);
@@ -628,7 +628,7 @@ describe("機能フラグの3関数（COZENI_API_KEYを環境変数から読む�
   );
   it("createCheckoutは購入画面を作り、camelCaseで返す", async () => {
     vi.stubEnv("COZENI_ENVIRONMENT", "sandbox");
-    const url = "https://checkout-sandbox.cozeni.net/checkout/a?checkout=chk_1";
+    const url = "https://checkout-sandbox.kuzila.jp/checkout/a?checkout=chk_1";
     api(() =>
       json(
         { checkout_id: "chk_1", url, expires_at: "2026-10-26T03:30:00.000Z" },

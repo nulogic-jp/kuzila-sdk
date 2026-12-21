@@ -5,7 +5,7 @@
       "display": 1
     },
     "README.md": {
-      "domain": 9,
+      "domain": 4,
       "display": 34
     },
     "SECURITY.md": {
@@ -42,14 +42,12 @@
       "display": 2
     },
     "examples/nextjs/lib/cozeni.ts": {
-      "domain": 1,
       "display": 2
     },
     "examples/nextjs/proxy.ts": {
       "display": 1
     },
     "examples/nextjs/tests/security.test.ts": {
-      "domain": 2,
       "display": 1
     },
     "package.json": {
@@ -86,7 +84,6 @@
       "display": 3
     },
     "skills/cozeni-setup/references/nextjs.md": {
-      "domain": 1,
       "display": 7
     },
     "src/cli/api.ts": {
@@ -124,7 +121,6 @@
       "display": 12
     },
     "src/transport.ts": {
-      "domain": 2,
       "display": 1
     },
     "tests/check-brand.test.ts": {
@@ -137,7 +133,7 @@
       "display": 6
     },
     "tests/cli-sandbox-flow.test.ts": {
-      "domain": 4,
+      "domain": 2,
       "display": 7
     },
     "tests/cli-store.test.ts": {
@@ -161,11 +157,7 @@
       "display": 6
     },
     "tests/next.test.ts": {
-      "domain": 7,
       "display": 6
-    },
-    "tests/sdk.test.ts": {
-      "domain": 8
     }
   }
 }

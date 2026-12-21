@@ -46,7 +46,7 @@ Cozeniの管理画面（**設定 → 開発者**）の導入プロンプトは�
 | SDK（サイト） | 指定なし | 環境変数 `COZENI_ENVIRONMENT=sandbox` |
 | API | `https://api.kuzila.jp` | `https://api-sandbox.kuzila.jp` |
 | 管理画面 | `https://cozeni.net` | `https://sandbox.cozeni.net` |
-| 購入リンク | `https://checkout.cozeni.net` | `https://checkout-sandbox.cozeni.net` |
+| 購入リンク | `https://checkout.kuzila.jp` | `https://checkout-sandbox.kuzila.jp` |
 | APIキー | `cozeni_sk_` + 64桁 | `cozeni_sk_sandbox_` + 64桁 |
 
 - 本番の管理画面の導入プロンプトの `init --creator <本番のクリエイターID>`（`--profile` なし）は、既定のプロファイルを `sandbox` にし、本番のIDを `production` の期待値として保存します。サンドボックスのログインではクリエイターを照合せず、本番に切り替えるときのログインで照合します（別のアカウントなら `creator_mismatch`）。以後のCLIは指定なしでサンドボックスにつながります。ログインもサンドボックスのアカウントで別に行います。
@@ -466,7 +466,7 @@ export async function portal(request: Request): Promise<Response> {
   } catch (error) {
     if (error instanceof CozeniError && error.code === 'no_session') {
       // このサイトで入場していない。コード無しのポータルは、確認コードでの入場へ進める。
-      const portal = `https://checkout.cozeni.net/portal/${creatorId}`;
+      const portal = `https://checkout.kuzila.jp/portal/${creatorId}`;
       return new Response(null, {status: 302, headers: {...headers, Location: portal}});
     }
     return new Response('時間をおいてもう一度お試しください。', {status: 503, headers});
@@ -479,7 +479,7 @@ export async function portal(request: Request): Promise<Response> {
 - 送り先はAPIの応答と自分で決めたクリエイターIDだけで決め、リクエストのクエリ（`?next=` など）からは受け取りません（オープンリダイレクトを作らないため）。
 - `cozeni_customer` Cookieだけを転送します。Cookieが無い・不正ならAPIを呼ばずに `no_session` を投げます。APIの401も `no_session`、503は `unavailable`、通信の失敗は `network_error` / `timeout` です。`unavailable` などの障害を再入場の要求に変えないでください。
 - URLは構造で検証してから返します（httpsが必須、httpはloopbackだけ、userinfo・fragment無し、pathnameは `/portal/{クリエイターID}`、クエリは `cozeni_portal_code` の1個だけ）。`environment` か既知のAPIオリジンで本番・サンドボックスにつないでいれば、URLのオリジンがその環境の購入者面（上の「サンドボックス」の表の購入リンクのオリジン）と一致することも確かめます。`creatorId` を渡すと、URLのクリエイターIDが一致することも確かめます。合わなければ `invalid_response` を投げます。
-- コード無しのポータル（`{購入者面のオリジン}/portal/{クリエイターID}`）は、Cozeni側のセッションがあれば一覧を出し、無ければ確認コードでの入場へ進めます。サンドボックスでは購入者面のオリジンを `https://checkout-sandbox.cozeni.net` にします。
+- コード無しのポータル（`{購入者面のオリジン}/portal/{クリエイターID}`）は、Cozeni側のセッションがあれば一覧を出し、無ければ確認コードでの入場へ進めます。サンドボックスでは購入者面のオリジンを `https://checkout-sandbox.kuzila.jp` にします。
 
 ## JavaScript / TypeScriptサーバーの導入例
 
@@ -518,7 +518,7 @@ export default async function Page() {
 
 ```tsx
 // 購入ボタン（CLIが返した購入リンク）
-<a href="https://checkout.cozeni.net/checkout/...">購入する</a>
+<a href="https://checkout.kuzila.jp/checkout/...">購入する</a>
 ```
 
 ```ts
