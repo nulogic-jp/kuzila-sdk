@@ -59,7 +59,7 @@ export class CozeniError extends Error {
     retryAfterSeconds?: number,
   ) {
     super(
-      "Cozeniへの要求を完了できませんでした。codeとstatusを確認してください。",
+      "Kuzilaへの要求を完了できませんでした。codeとstatusを確認してください。",
     );
     this.name = "CozeniError";
     this.code = knownCodes.has(code) ? code : "invalid_response";

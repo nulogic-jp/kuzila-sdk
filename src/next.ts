@@ -47,7 +47,7 @@ export interface NextEntitlementOptions
 }
 
 /**
- * cookies()から`cozeni_customer`だけを取り出し、購入者の権利をCozeniへ問い合わせる。
+ * cookies()から`cozeni_customer`だけを取り出し、購入者の権利をKuzilaへ問い合わせる。
  * Cookie無しでも呼び出せる（未認証がこのAPIの主要な入口のため）。
  * 想定外の例外（設定不備・通信障害）は内部で吸収し、unavailableとして返す。
  */
@@ -404,7 +404,7 @@ const PORTAL_INVALID_RESPONSE =
   "[cozeni] 購入者ポータルへのリンクの応答を確認できませんでした。portalRedirect() に渡したクリエイターIDと、接続先の環境（COZENI_ENVIRONMENT）が合っているかを確認してください。";
 
 /**
- * 購入者ポータル（Cozeniの `/portal/{creatorId}`）へ送るRoute Handler用。
+ * 購入者ポータル（Kuzilaの `/portal/{creatorId}`）へ送るRoute Handler用。
  * 「購入した商品」などのボタンの遷移先（例: `app/portal/route.ts` の `GET`）で呼び、
  * 返したResponseをそのまま返す。押されたときにリンクを発行して302で送る。
  *
@@ -418,7 +418,7 @@ const PORTAL_INVALID_RESPONSE =
  *   `<a href>` に埋め込まないこと（60秒で切れる）。ボタンは `<Link>` ではなく `<a>` にする
  *   （`<Link>` のprefetchで、押す前に発行されないように）
  * - 購入者がこのサイトで入場していない（Cookieが無い・期限切れなど）ときは、
- *   コード無しのその販売者のポータルへ302で送る。Cozeniのポータルは、Cozeni側の
+ *   コード無しのその販売者のポータルへ302で送る。Kuzilaのポータルは、Kuzila側の
  *   セッションがあれば一覧を出し、無ければ確認コードでの入場へ進める。
  *   接続先を `COZENI_API_ORIGIN` で独自に指定しているときは購入者面のオリジンが
  *   分からないため、リダイレクトせず401を返す

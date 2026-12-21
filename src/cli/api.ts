@@ -1,4 +1,4 @@
-// プロファイル（= 接続するCozeniの環境）の解決と、キーを発行時のオリジンに結ぶ処理、
+// プロファイル（= 接続するKuzilaの環境）の解決と、キーを発行時のオリジンに結ぶ処理、
 // SDKのエラーを利用者向けの案内へ変換する処理。
 import { createManagementClient } from "../index.js";
 import {
@@ -177,7 +177,7 @@ export function boundOrigin(profile: Profile, credential: Credential): string {
   return saved;
 }
 
-/** キーの接頭辞から発行した環境を返す。Cozeniの形式でなければ undefined（判定はサーバーに任せる）。 */
+/** キーの接頭辞から発行した環境を返す。Kuzilaの形式でなければ undefined（判定はサーバーに任せる）。 */
 export function keyEnvironment(
   apiKey: string,
 ): "production" | "sandbox" | undefined {
@@ -253,7 +253,7 @@ export async function session(
     apiKey = envKey;
   } else {
     if (!saved)
-      throw new CliError("login_required", "Cozeni にログインしていません。", {
+      throw new CliError("login_required", "Kuzila にログインしていません。", {
         hint: `${CLI} login${profileSuffix(profile)} を実行してください。`,
       });
     apiOrigin = boundOrigin(profile, saved);
@@ -305,7 +305,7 @@ export function creatorMismatch(
   const hint =
     source === "env"
       ? "環境変数 COZENI_API_KEY を外すか、正しいアカウントのキーに替えてから、同じコマンドを再実行してください。"
-      : `ブラウザで Cozeni の正しいアカウント（${expected}）にログインし直してから、${login} からやり直してください。`;
+      : `ブラウザで Kuzila の正しいアカウント（${expected}）にログインし直してから、${login} からやり直してください。`;
   return new CliError("creator_mismatch", text, {
     hint,
     details: { expected_creator_id: expected, actual_creator_id: actual },
@@ -412,7 +412,7 @@ export function convert(
     case "terms_consent_required":
       return new CliError(
         "terms_consent_required",
-        "Cozeni の利用規約が改定され、同意が必要です。",
+        "Kuzila の利用規約が改定され、同意が必要です。",
         {
           hint: `${context.appOrigin ?? PRODUCTION_APP_ORIGIN} にログインし、改定された利用規約に同意してから、同じコマンドを再実行してください。`,
           details,
@@ -478,19 +478,19 @@ export function convert(
       );
     }
     case "unavailable":
-      return new CliError("unavailable", "Cozeni が一時的に利用できません。", {
+      return new CliError("unavailable", "Kuzila が一時的に利用できません。", {
         hint: "しばらく待ってから同じコマンドを再実行してください。",
         details,
       });
     case "internal":
-      return new CliError("internal", "Cozeni 側でエラーが起きました。", {
+      return new CliError("internal", "Kuzila 側でエラーが起きました。", {
         hint: "しばらく待ってから同じコマンドを再実行してください。",
         details,
       });
     default:
       return new CliError(
         "invalid_response",
-        "Cozeni から想定外の応答がありました。",
+        "Kuzila から想定外の応答がありました。",
         {
           details,
         },

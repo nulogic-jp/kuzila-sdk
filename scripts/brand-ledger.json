@@ -5,27 +5,19 @@
       "display": 1
     },
     "README.md": {
-      "display": 34
+      "legacy": 5,
+      "display": 14
     },
     "SECURITY.md": {
-      "display": 4
-    },
-    "examples/javascript-server/README.md": {
-      "display": 4
+      "display": 3
     },
     "examples/javascript-server/web-handler.mjs": {
-      "display": 5
+      "display": 3
     },
     "examples/javascript-server/web-handler.test.mjs": {
-      "display": 3
-    },
-    "examples/nextjs/.env.example": {
-      "display": 3
+      "display": 2
     },
     "examples/nextjs/app/api/protected/route.ts": {
-      "display": 1
-    },
-    "examples/nextjs/app/layout.tsx": {
       "display": 1
     },
     "examples/nextjs/app/members/actions.ts": {
@@ -38,13 +30,10 @@
       "display": 1
     },
     "examples/nextjs/app/portal/route.ts": {
-      "display": 2
+      "display": 1
     },
     "examples/nextjs/lib/cozeni.ts": {
       "display": 2
-    },
-    "examples/nextjs/proxy.ts": {
-      "display": 1
     },
     "examples/nextjs/tests/security.test.ts": {
       "display": 1
@@ -77,49 +66,29 @@
       "display": 2
     },
     "skills/cozeni-setup/SKILL.md": {
-      "display": 45
+      "legacy": 3,
+      "display": 26
     },
     "skills/cozeni-setup/references/javascript-server.md": {
-      "display": 3
+      "display": 1
     },
     "skills/cozeni-setup/references/nextjs.md": {
-      "display": 7
-    },
-    "src/cli/api.ts": {
-      "display": 8
-    },
-    "src/cli/commands.ts": {
-      "display": 4
-    },
-    "src/cli/init.ts": {
-      "display": 4
+      "display": 1
     },
     "src/cli/invocation.ts": {
       "display": 4
     },
-    "src/cli/login.ts": {
+    "src/cli/main.ts": {
       "display": 2
     },
-    "src/cli/main.ts": {
+    "src/cli/switch.ts": {
       "display": 3
     },
-    "src/cli/run.ts": {
-      "display": 4
-    },
-    "src/cli/switch.ts": {
-      "display": 4
-    },
     "src/cli/test-purchase.ts": {
-      "display": 6
-    },
-    "src/index.ts": {
       "display": 1
     },
     "src/next.ts": {
-      "display": 12
-    },
-    "src/transport.ts": {
-      "display": 1
+      "display": 8
     },
     "tests/check-brand.test.ts": {
       "domain": 3,
@@ -137,7 +106,7 @@
     },
     "tests/cli.test.ts": {
       "domain": 2,
-      "display": 10
+      "display": 9
     },
     "tests/fixtures/README.md": {
       "display": 3

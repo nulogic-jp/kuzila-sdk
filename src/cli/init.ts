@@ -183,7 +183,7 @@ async function alreadyInstalled(
 }
 
 /**
- * package manager に渡す環境。Cozeni の変数（COZENI_API_KEY など）は、lifecycle script を
+ * package manager に渡す環境。Kuzila の変数（COZENI_API_KEY など）は、lifecycle script を
  * 含む子プロセスへ漏らさないよう外す。npm のトークン等は利用者の設定なので残す。
  */
 export function childEnvironment(
@@ -421,7 +421,7 @@ export async function init(
   if (!creator || !CREATOR_ID.test(creator))
     throw new CliError(
       "invalid_input",
-      "--creator には、Cozeni の管理画面に表示されるクリエイターID（cre_ で始まる）を指定してください。",
+      "--creator には、Kuzila の管理画面に表示されるクリエイターID（cre_ で始まる）を指定してください。",
     );
 
   const root = await findRoot(context.cwd);
@@ -456,7 +456,7 @@ export async function init(
   // init したプロファイルが既定になるため、以後の案内に --profile は要らない。
   const nextStep = `${CLI} login`;
   const human = [
-    "Cozeni の準備ができました。",
+    "Kuzila の準備ができました。",
     installed
       ? `- 販売に使う部品（${PACKAGE_NAME} ${context.version}）をこのサイトに追加しました。`
       : `- 販売に使う部品（${PACKAGE_NAME} ${context.version}）は追加済みです。`,
@@ -465,7 +465,7 @@ export async function init(
     sandboxFirst
       ? `- 本番で使うアカウント: ${creator}（テスト用の環境ではアカウントを照合しません。本番に切り替えるときに照合します）`
       : `- 使うアカウント: ${creator}`,
-    `次にやること: ${nextStep} を実行して、Cozeni にログインします。`,
+    `次にやること: ${nextStep} を実行して、Kuzila にログインします。`,
   ];
   return {
     data: {

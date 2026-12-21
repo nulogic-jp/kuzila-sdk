@@ -4,7 +4,7 @@ Next.js 15・16 の App Router に対応する。実行できる完全な例は�
 
 ## 1. proxy（15以前は middleware）
 
-Cozeni から戻ったときの `cozeni_code` の交換と、無限リダイレクトを止める印の管理を SDK に任せる。
+Kuzila から戻ったときの `cozeni_code` の交換と、無限リダイレクトを止める印の管理を SDK に任せる。
 
 - **Next.js 16**：プロジェクト直下（`src/` があればその中）に `proxy.ts` を作る。
 
@@ -33,7 +33,7 @@ Cozeni から戻ったときの `cozeni_code` の交換と、無限リダイレ�
 
 ## 2. 限定ページ
 
-ページ（Server Component）の最初で `requireEntitlement("<商品ID>")` を呼ぶ。権利が無ければ Cozeni の再入場画面へリダイレクトし、ハンドオフ直後などリダイレクトしてはいけない場合は `AccessDenied` を投げる。
+ページ（Server Component）の最初で `requireEntitlement("<商品ID>")` を呼ぶ。権利が無ければ Kuzila の再入場画面へリダイレクトし、ハンドオフ直後などリダイレクトしてはいけない場合は `AccessDenied` を投げる。
 
 ```tsx
 import { AccessDenied, requireEntitlement } from "@nulogic/cozeni-sdk/next";
@@ -82,7 +82,7 @@ CLI が返した購入リンクを `<a>` で置くだけ。ルートも秘密も
 
 ## 5. 購入者ポータルへのボタン（利用者が求めたときだけ）
 
-購入した商品の一覧（Cozeni の購入者ポータル）へ送るボタンを置くときは、Route Handler で `portalRedirect("<クリエイターID>")` を返し、ボタンはそのルートへの `<a>` にする。クリエイターIDは `npx cozeni whoami --json` の `data.creator_id`（商品IDと同じく、サンドボックスと本番で値が違う）。
+購入した商品の一覧（Kuzila の購入者ポータル）へ送るボタンを置くときは、Route Handler で `portalRedirect("<クリエイターID>")` を返し、ボタンはそのルートへの `<a>` にする。クリエイターIDは `npx cozeni whoami --json` の `data.creator_id`（商品IDと同じく、サンドボックスと本番で値が違う）。
 
 ```ts
 // app/portal/route.ts
@@ -104,14 +104,14 @@ export function GET() {
 |---|---|
 | `COZENI_SITE_ORIGIN` | **購入者限定ページのとき必要**（機能フラグでは使わない）。自サイトのオリジン（ローカルと本番で値が違う）。`Host` ヘッダーから推測しない |
 | `COZENI_ENVIRONMENT` | サンドボックスにつなぐときだけ `sandbox`（`status` の `data.environment` が `sandbox`）。本番では設定しない |
-| `COZENI_API_ORIGIN` | 不要（既定が本番）。Cozeni を手元で動かす開発時だけ |
+| `COZENI_API_ORIGIN` | 不要（既定が本番）。Kuzila を手元で動かす開発時だけ |
 | `COZENI_API_KEY` | 機能フラグのときだけ必要（下の「7. 機能フラグ」）。購入者限定ページでは使わない |
 
 Next.js 15 の middleware は、リダイレクト先のループバックのホスト名（`127.0.0.1`）を `localhost` に書き換える。15 のローカル開発では `COZENI_SITE_ORIGIN` とブラウザで開くURLを `localhost` に揃える（`127.0.0.1` だと購入者の Cookie が届かない）。
 
 ## 7. 機能フラグ
 
-<!-- Cozeni の管理画面の商品詳細にある、機能フラグの導入プロンプトと同じ内容にする。片方を変えたらもう片方も直す。 -->
+<!-- Kuzila の管理画面の商品詳細にある、機能フラグの導入プロンプトと同じ内容にする。片方を変えたらもう片方も直す。 -->
 
 アプリの機能を、機能フラグの商品（`access_type: "feature"`）を購入した人だけに開く。`createCheckout`・`hasFeatureFlag` などは `@nulogic/cozeni-sdk/next` の関数で、**サーバー（Route Handler・Server Action・Server Component）だけで**呼ぶ。完全な説明は SDK の README の「機能フラグ」。
 
@@ -133,7 +133,7 @@ Next.js 15 の middleware は、リダイレクト先のループバックのホ
    }
    ```
 
-   サンドボックスで購入画面を作れるのは利用者本人（Cozeni のアカウントのメールアドレス）のメールだけで、ほかは `sandbox_recipient_not_allowed`（422）。試すときは、利用者本人のメールのアカウントでアプリにログインする。
+   サンドボックスで購入画面を作れるのは利用者本人（Kuzila のアカウントのメールアドレス）のメールだけで、ほかは `sandbox_recipient_not_allowed`（422）。試すときは、利用者本人のメールのアカウントでアプリにログインする。
 4. **判定**：機能の画面と機能の API の両方で `hasFeatureFlag` を呼ぶ（画面で隠すだけにしない）。`granted` が false なら画面は購入を促し、機能の API は **403** を返す。
 
    ```ts

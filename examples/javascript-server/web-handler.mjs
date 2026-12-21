@@ -68,11 +68,11 @@ function deniedResponse(entitlement, asJson = false) {
 
 /**
  * Web標準Request/Responseを扱うフレームワーク向けのハンドラーを作る。
- * APIキーは不要で、購入者CookieだけをCozeniへ転送する。
+ * APIキーは不要で、購入者CookieだけをKuzilaへ転送する。
  */
 export function createWebHandler(config, dependencies = {}) {
   // 接続先はCOZENI_ENVIRONMENT（production / sandbox）で選ぶ。どちらも無ければ本番。
-  // COZENI_API_ORIGINはCozeniを手元で動かす開発時だけ指定する。
+  // COZENI_API_ORIGINはKuzilaを手元で動かす開発時だけ指定する。
   const apiOrigin = config.apiOrigin || undefined;
   const environment = config.environment || undefined;
   const siteOrigin = required(config.siteOrigin, "COZENI_SITE_ORIGIN");

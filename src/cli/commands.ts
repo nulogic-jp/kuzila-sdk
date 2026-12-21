@@ -301,7 +301,7 @@ function userMessages(
 ): string[] {
   if (sales === null)
     return [
-      `販売できる状態かを確かめられませんでした。Cozeni の管理画面で確認してください。${appOrigin ? ` ${appOrigin}` : ""}`,
+      `販売できる状態かを確かめられませんでした。Kuzila の管理画面で確認してください。${appOrigin ? ` ${appOrigin}` : ""}`,
     ];
   const lines: string[] = [];
   if (actions.length > 0) {
@@ -541,7 +541,7 @@ function sameMetadata(a: FeatureFlagMetadata, b: FeatureFlagMetadata) {
 function featureKeyRequest(session: Session, sandbox: boolean): string {
   const place = session.appOrigin
     ? `${session.appOrigin}/settings/developer`
-    : "Cozeni の開発者設定";
+    : "Kuzila の開発者設定";
   return `利用者に、${place} で、権限「購入画面を作る」「購入者の機能フラグを確かめる」の API キーの発行を頼みます。キーは利用者が環境変数 COZENI_API_KEY に入れます（手元の開発ではローカルの .env.local、本番では本番の環境変数）。${sandbox ? "サンドボックスのキーなので COZENI_ENVIRONMENT=sandbox も同じ場所に入れます。" : ""}キーの値は読まない・表示しない。`;
 }
 
@@ -833,8 +833,8 @@ export async function updateProduct(
     };
     messages.push(
       update.success_url === null
-        ? "購入完了後の戻り先を解除します。購入後は Cozeni の完了画面が表示されます。"
-        : `購入完了後の戻り先を ${current.success_url ?? "未設定"} から ${update.success_url} に変更します。購入者のブラウザは決済のあとここへ移動し、Cozeni の完了画面は出ません。`,
+        ? "購入完了後の戻り先を解除します。購入後は Kuzila の完了画面が表示されます。"
+        : `購入完了後の戻り先を ${current.success_url ?? "未設定"} から ${update.success_url} に変更します。購入者のブラウザは決済のあとここへ移動し、Kuzila の完了画面は出ません。`,
     );
   }
   if (messages.length > 0)

@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-export const metadata = { title: "Cozeni 購入者限定ページの導入例" };
+export const metadata = { title: "Kuzila 購入者限定ページの導入例" };
 export default function Layout({ children }: { children: ReactNode }) {
   return (
     <html lang="ja">

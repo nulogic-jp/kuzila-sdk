@@ -1,4 +1,4 @@
-// Cozeniから戻ったときの cozeni_code の交換と、無限リダイレクトを止める印の管理をSDKに任せる。
+// Kuzilaから戻ったときの cozeni_code の交換と、無限リダイレクトを止める印の管理をSDKに任せる。
 // Next.js 15以前は middleware.ts に `export { cozeniProxy as middleware } ...` と書く。
 export { cozeniProxy as proxy } from "@nulogic/cozeni-sdk/next";
 

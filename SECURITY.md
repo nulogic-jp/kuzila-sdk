@@ -24,7 +24,7 @@
 
 このSDKはサーバー上で動作し、以下を扱います。
 
-- Cozeni外部APIのAPIキー（管理クライアント）
+- Kuzila外部APIのAPIキー（管理クライアント）
 - 購入者のハンドオフコードとセッショントークン
 - 購入者セッションのCookie（`cozeni_customer`）と、ハンドオフ直後の印（`cozeni_handoff`。秘密を含まない）
 

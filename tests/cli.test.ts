@@ -1517,7 +1517,7 @@ describe("status", () => {
     );
     await t.run("status", "--json");
     expect(t.parsed().data.message_for_user).toEqual([
-      `販売できる状態かを確かめられませんでした。Cozeni の管理画面で確認してください。 ${APP}`,
+      `販売できる状態かを確かめられませんでした。Kuzila の管理画面で確認してください。 ${APP}`,
     ]);
   });
   it("キーの期限まで7日を切ったらkey_expiringを返す", async () => {
