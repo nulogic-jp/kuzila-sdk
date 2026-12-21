@@ -19,9 +19,9 @@ import {
 
 export { CLI, INIT_CLI };
 export const PRODUCTION_API_ORIGIN = "https://api.kuzila.jp";
-export const PRODUCTION_APP_ORIGIN = "https://cozeni.net";
+export const PRODUCTION_APP_ORIGIN = "https://kuzila.jp";
 export const SANDBOX_API_ORIGIN = "https://api-sandbox.kuzila.jp";
-export const SANDBOX_APP_ORIGIN = "https://sandbox.cozeni.net";
+export const SANDBOX_APP_ORIGIN = "https://sandbox.kuzila.jp";
 // 購入者面（checkout・enter・portal）。管理画面とは別のサブドメインに置かれる。
 // 値はSDK本体（購入者ポータルのURLの照合）と共有する。
 export const PRODUCTION_CHECKOUT_ORIGIN = CHECKOUT_ORIGINS.production;

@@ -16,7 +16,7 @@ import { createStore } from "../src/cli/store.js";
 import { fixture } from "./fixtures/external-api-v1.literal.js";
 
 const API = "https://api.kuzila.jp";
-const APP = "https://cozeni.net";
+const APP = "https://kuzila.jp";
 const START = Date.parse("2026-09-25T00:00:00.000Z");
 const version = JSON.parse(
   await readFile(new URL("../package.json", import.meta.url), "utf8"),
@@ -193,6 +193,47 @@ async function saveLogin(
   });
 }
 
+describe("login（Kuzila の接続先）", () => {
+  it("既定の production は api.kuzila.jp でログインを最後まで通し、通信は新ドメインだけに向く", async () => {
+    const t = cli(({ path }) => {
+      if (path === "https://api.kuzila.jp/external/v1/cli/device-codes")
+        return json(deviceCode);
+      if (path === "https://api.kuzila.jp/external/v1/cli/tokens")
+        return json(token);
+      return json({}, 404);
+    });
+    expect((await t.run("login", "--json")).code).toBe(0);
+    expect(t.parsed().data).toMatchObject({
+      verification_uri: "https://kuzila.jp/device",
+      verification_uri_complete: "https://kuzila.jp/device?code=BCDF-GHJK",
+    });
+    expect((await t.run("login", "--complete", "--json")).code).toBe(0);
+    expect(t.parsed().data).toMatchObject({ key_id: "key_new" });
+    expect(
+      await createStore({ XDG_CONFIG_HOME: home }).loadCredential("production"),
+    ).toMatchObject({
+      api_origin: "https://api.kuzila.jp",
+      app_origin: "https://kuzila.jp",
+    });
+    expect(
+      t.calls.every((call) =>
+        new URL(call.path).hostname.endsWith("kuzila.jp"),
+      ),
+    ).toBe(true);
+  });
+
+  it("旧ドメインの承認URLが返ってきたら捨てて失敗にする（新ドメインの管理画面だけを信用する）", async () => {
+    const t = cli(() =>
+      json({
+        ...deviceCode,
+        verification_uri: "https://cozeni.net/device",
+        verification_uri_complete: "https://cozeni.net/device?code=BCDF-GHJK",
+      }),
+    );
+    expect((await t.run("login", "--json")).code).not.toBe(0);
+  });
+});
+
 describe("login（2段階）", () => {
   it("非対話ではデバイスコードを出してすぐ終了し、待ち状態を0600で保存する", async () => {
     const t = cli(() => json(deviceCode), { env: { CLAUDECODE: "1" } });
@@ -244,7 +285,7 @@ describe("login（2段階）", () => {
     const t = cli(() =>
       json({
         ...deviceCode,
-        verification_uri_complete: "http://cozeni.net/device?code=X",
+        verification_uri_complete: "http://kuzila.jp/device?code=X",
       }),
     );
     await t.run("login", "--json");
@@ -472,7 +513,7 @@ describe("接続先の固定", () => {
 
 describe("sandboxプロファイル", () => {
   const SANDBOX_API = "https://api-sandbox.kuzila.jp";
-  const SANDBOX_APP = "https://sandbox.cozeni.net";
+  const SANDBOX_APP = "https://sandbox.kuzila.jp";
   const sandboxKey = `cozeni_sk_sandbox_${"a".repeat(64)}`;
   const productionKey = `cozeni_sk_${"b".repeat(64)}`;
   const sandboxDeviceCode = {

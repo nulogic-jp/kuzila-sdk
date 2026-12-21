@@ -45,7 +45,7 @@ Cozeniの管理画面（**設定 → 開発者**）の導入プロンプトは�
 | CLI | 指定なし（`production` プロファイル） | `--profile sandbox` |
 | SDK（サイト） | 指定なし | 環境変数 `COZENI_ENVIRONMENT=sandbox` |
 | API | `https://api.kuzila.jp` | `https://api-sandbox.kuzila.jp` |
-| 管理画面 | `https://cozeni.net` | `https://sandbox.cozeni.net` |
+| 管理画面 | `https://kuzila.jp` | `https://sandbox.kuzila.jp` |
 | 購入リンク | `https://checkout.kuzila.jp` | `https://checkout-sandbox.kuzila.jp` |
 | APIキー | `cozeni_sk_` + 64桁 | `cozeni_sk_sandbox_` + 64桁 |
 
@@ -172,7 +172,7 @@ TTYがあり、AIエージェントの実行環境（`CLAUDECODE`・`CURSOR_AGEN
 
 **Windowsではファイル権限の検査を行いません**（権限ビットで所有者だけに絞れないため）。Windowsでは `XDG_CONFIG_HOME` を共有フォルダや同期フォルダに向けないでください。
 
-キーは発行された接続先にだけ送ります。`production`（既定）の接続先は `https://api.kuzila.jp` と `https://cozeni.net`、`sandbox` は `https://api-sandbox.kuzila.jp` と `https://sandbox.cozeni.net` に固定です。キーを付けた要求はリダイレクトを追いません。
+キーは発行された接続先にだけ送ります。`production`（既定）の接続先は `https://api.kuzila.jp` と `https://kuzila.jp`、`sandbox` は `https://api-sandbox.kuzila.jp` と `https://sandbox.kuzila.jp` に固定です。キーを付けた要求はリダイレクトを追いません。
 
 環境変数 `COZENI_API_KEY` があれば、保存したキーより優先して使います（CIなど向け）。`logout` はこのキーを失効させません。
 

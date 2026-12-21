@@ -140,7 +140,7 @@ describe("init", () => {
       skills: [{ path: ".agents/skills/cozeni-setup", status: "created" }],
       profile: "production",
       api_origin: "https://api.kuzila.jp",
-      app_origin: "https://cozeni.net",
+      app_origin: "https://kuzila.jp",
       expected_creator_id: "cre_abc",
       next_step: "npx cozeni login",
     });
@@ -165,7 +165,7 @@ describe("init", () => {
     expect(t.parsed().data).toMatchObject({
       profile: "sandbox",
       api_origin: "https://api-sandbox.kuzila.jp",
-      app_origin: "https://sandbox.cozeni.net",
+      app_origin: "https://sandbox.kuzila.jp",
       expected_creator_id: null,
       production_expected_creator_id: "cre_abc",
       next_step: "npx cozeni login",
@@ -478,7 +478,7 @@ describe("init", () => {
     expect(t.parsed().data).toMatchObject({
       profile: "sandbox",
       api_origin: "https://api-sandbox.kuzila.jp",
-      app_origin: "https://sandbox.cozeni.net",
+      app_origin: "https://sandbox.kuzila.jp",
       next_step: "npx cozeni login",
     });
     expect(await createStore({ XDG_CONFIG_HOME: home }).loadConfig()).toEqual({
