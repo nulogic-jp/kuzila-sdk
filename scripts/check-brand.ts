@@ -66,6 +66,12 @@ export const KEEP_RULES: KeepRule[] = [
   word("COZENI_API_ORIGIN"),
   word("COZENI_SITE_ORIGIN"),
   word("CozeniError"),
+  // 旧名のコマンド。導入済みサイトの skill や手順が `npx cozeni` を呼ぶため、新しいパッケージにも残す。
+  {
+    name: "旧名のコマンド cozeni",
+    pattern: /"cozeni":\s*"dist\/cli\/main\.js"/,
+    file: "package.json",
+  },
   // CLIの保存先。変えると既存のログインと設定が全部失われ、旧版との併用もできなくなる。
   {
     name: "保存先のディレクトリ名 cozeni",

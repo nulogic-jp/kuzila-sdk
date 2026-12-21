@@ -58,15 +58,15 @@ function cli(
         const manifest = JSON.parse(await readFile(path, "utf8"));
         manifest.dependencies = {
           ...manifest.dependencies,
-          "@nulogic/cozeni-sdk": version,
+          "@nulogic/kuzila-sdk": version,
         };
         await writeFile(path, JSON.stringify(manifest));
-        await mkdir(join(cwd, "node_modules", "@nulogic", "cozeni-sdk"), {
+        await mkdir(join(cwd, "node_modules", "@nulogic", "kuzila-sdk"), {
           recursive: true,
         });
         await writeFile(
-          join(cwd, "node_modules", "@nulogic", "cozeni-sdk", "package.json"),
-          JSON.stringify({ name: "@nulogic/cozeni-sdk", version }),
+          join(cwd, "node_modules", "@nulogic", "kuzila-sdk", "package.json"),
+          JSON.stringify({ name: "@nulogic/kuzila-sdk", version }),
         );
         return { code: 0 };
       }),
@@ -128,7 +128,7 @@ describe("init", () => {
     expect(out).not.toContain("api_key");
     expect(t.runCommand).toHaveBeenCalledWith(
       "npm",
-      ["install", "--save-exact", `@nulogic/cozeni-sdk@${version}`],
+      ["install", "--save-exact", `@nulogic/kuzila-sdk@${version}`],
       project,
       expect.any(Object),
     );
@@ -142,7 +142,7 @@ describe("init", () => {
       api_origin: "https://api.kuzila.jp",
       app_origin: "https://kuzila.jp",
       expected_creator_id: "cre_abc",
-      next_step: "npx cozeni login",
+      next_step: "npx kuzila login",
     });
     expect(await files(join(project, ".agents/skills/cozeni-setup"))).toEqual(
       await files(skillSource.pathname.replace(/\/$/, "")),
@@ -168,7 +168,7 @@ describe("init", () => {
       app_origin: "https://sandbox.kuzila.jp",
       expected_creator_id: null,
       production_expected_creator_id: "cre_abc",
-      next_step: "npx cozeni login",
+      next_step: "npx kuzila login",
     });
     expect(await createStore({ XDG_CONFIG_HOME: home }).loadConfig()).toEqual({
       version: 1,
@@ -266,7 +266,7 @@ describe("init", () => {
     );
     expect(t.runCommand).toHaveBeenCalledWith(
       command,
-      [...args, `@nulogic/cozeni-sdk@${version}`],
+      [...args, `@nulogic/kuzila-sdk@${version}`],
       project,
       expect.any(Object),
     );
@@ -331,7 +331,7 @@ describe("init", () => {
     expect(error).toMatchObject({
       code: "install_failed",
       exit_code: 1,
-      command: `npm install --save-exact @nulogic/cozeni-sdk@${version}`,
+      command: `npm install --save-exact @nulogic/kuzila-sdk@${version}`,
     });
     expect(out).not.toContain("npm ERR");
     expect(error.hint).toContain("npm install");
@@ -430,7 +430,7 @@ describe("init", () => {
     expect(t.parsed().data).toMatchObject({
       profile: "staging",
       api_origin: "https://api.staging.example",
-      next_step: "npx cozeni login",
+      next_step: "npx kuzila login",
     });
     expect(
       await createStore({ XDG_CONFIG_HOME: home }).loadConfig(),
@@ -479,7 +479,7 @@ describe("init", () => {
       profile: "sandbox",
       api_origin: "https://api-sandbox.kuzila.jp",
       app_origin: "https://sandbox.kuzila.jp",
-      next_step: "npx cozeni login",
+      next_step: "npx kuzila login",
     });
     expect(await createStore({ XDG_CONFIG_HOME: home }).loadConfig()).toEqual({
       version: 1,
@@ -569,7 +569,7 @@ describe("init", () => {
     const t = cli();
     const { code, out } = await t.run("init", "--creator", "cre_abc");
     expect(code).toBe(0);
-    expect(out).toContain("npx cozeni login");
+    expect(out).toContain("npx kuzila login");
     expect(out).toContain("cre_abc");
   });
 

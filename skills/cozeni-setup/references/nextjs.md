@@ -9,19 +9,19 @@ Kuzila から戻ったときの `cozeni_code` の交換と、無限リダイレ�
 - **Next.js 16**：プロジェクト直下（`src/` があればその中）に `proxy.ts` を作る。
 
   ```ts
-  export { cozeniProxy as proxy } from "@nulogic/cozeni-sdk/next";
+  export { cozeniProxy as proxy } from "@nulogic/kuzila-sdk/next";
 
   export const config = {
     matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
   };
   ```
 
-- **Next.js 15**：同じ場所の `middleware.ts` に `export { cozeniProxy as middleware } from "@nulogic/cozeni-sdk/next";` と書く（`config` は同じ）。
+- **Next.js 15**：同じ場所の `middleware.ts` に `export { cozeniProxy as middleware } from "@nulogic/kuzila-sdk/next";` と書く（`config` は同じ）。
 - `matcher` には、商品の `access_url`（購入後に表示するページ）を必ず含める。
 - **既存の middleware / proxy がある場合**は置き換えない。既存の関数の先頭と最後に次を組み込む。
 
   ```ts
-  import { clearCozeniHandoff, handleCozeniHandoff } from "@nulogic/cozeni-sdk/next";
+  import { clearCozeniHandoff, handleCozeniHandoff } from "@nulogic/kuzila-sdk/next";
 
   export async function proxy(request: NextRequest) {
     const handoff = await handleCozeniHandoff(request);
@@ -36,7 +36,7 @@ Kuzila から戻ったときの `cozeni_code` の交換と、無限リダイレ�
 ページ（Server Component）の最初で `requireEntitlement("<商品ID>")` を呼ぶ。権利が無ければ Kuzila の再入場画面へリダイレクトし、ハンドオフ直後などリダイレクトしてはいけない場合は `AccessDenied` を投げる。
 
 ```tsx
-import { AccessDenied, requireEntitlement } from "@nulogic/cozeni-sdk/next";
+import { AccessDenied, requireEntitlement } from "@nulogic/kuzila-sdk/next";
 
 export const dynamic = "force-dynamic";
 
@@ -60,7 +60,7 @@ export default async function Members() {
 リダイレクトしない。`entitlement("<商品ID>")` の結果で分岐する。
 
 ```ts
-import { denialResponse, entitlement } from "@nulogic/cozeni-sdk/next";
+import { denialResponse, entitlement } from "@nulogic/kuzila-sdk/next";
 
 export async function GET() {
   const result = await entitlement("prd_...");
@@ -82,11 +82,11 @@ CLI が返した購入リンクを `<a>` で置くだけ。ルートも秘密も
 
 ## 5. 購入者ポータルへのボタン（利用者が求めたときだけ）
 
-購入した商品の一覧（Kuzila の購入者ポータル）へ送るボタンを置くときは、Route Handler で `portalRedirect("<クリエイターID>")` を返し、ボタンはそのルートへの `<a>` にする。クリエイターIDは `npx cozeni whoami --json` の `data.creator_id`（商品IDと同じく、サンドボックスと本番で値が違う）。
+購入した商品の一覧（Kuzila の購入者ポータル）へ送るボタンを置くときは、Route Handler で `portalRedirect("<クリエイターID>")` を返し、ボタンはそのルートへの `<a>` にする。クリエイターIDは `npx kuzila whoami --json` の `data.creator_id`（商品IDと同じく、サンドボックスと本番で値が違う）。
 
 ```ts
 // app/portal/route.ts
-import { portalRedirect } from "@nulogic/cozeni-sdk/next";
+import { portalRedirect } from "@nulogic/kuzila-sdk/next";
 
 export const dynamic = "force-dynamic";
 
@@ -113,7 +113,7 @@ Next.js 15 の middleware は、リダイレクト先のループバックのホ
 
 <!-- Kuzila の管理画面の商品詳細にある、機能フラグの導入プロンプトと同じ内容にする。片方を変えたらもう片方も直す。 -->
 
-アプリの機能を、機能フラグの商品（`access_type: "feature"`）を購入した人だけに開く。`createCheckout`・`hasFeatureFlag` などは `@nulogic/cozeni-sdk/next` の関数で、**サーバー（Route Handler・Server Action・Server Component）だけで**呼ぶ。完全な説明は SDK の README の「機能フラグ」。
+アプリの機能を、機能フラグの商品（`access_type: "feature"`）を購入した人だけに開く。`createCheckout`・`hasFeatureFlag` などは `@nulogic/kuzila-sdk/next` の関数で、**サーバー（Route Handler・Server Action・Server Component）だけで**呼ぶ。完全な説明は SDK の README の「機能フラグ」。
 
 1. **前提を確かめる**：アプリにログインがあり、ログインのメールアドレスの本人確認が済んでいること。どちらかが無ければ組み込まず、理由を利用者に伝えて購入者限定ページにする。
 2. **キーの発行を頼む**：利用者に、管理画面の **設定 → 開発者** で、権限「購入画面を作る」と「購入者の機能フラグを確かめる」の API キーを発行してもらい、サーバーの環境変数 `COZENI_API_KEY` に入れてもらう（手元の開発は `.env.local`、本番は本番の環境変数）。
@@ -123,7 +123,7 @@ Next.js 15 の middleware は、リダイレクト先のループバックのホ
 
    ```ts
    "use server";
-   import { createCheckout } from "@nulogic/cozeni-sdk/next";
+   import { createCheckout } from "@nulogic/kuzila-sdk/next";
    import { redirect } from "next/navigation";
 
    export async function buy() {
@@ -137,7 +137,7 @@ Next.js 15 の middleware は、リダイレクト先のループバックのホ
 4. **判定**：機能の画面と機能の API の両方で `hasFeatureFlag` を呼ぶ（画面で隠すだけにしない）。`granted` が false なら画面は購入を促し、機能の API は **403** を返す。
 
    ```ts
-   import { hasFeatureFlag } from "@nulogic/cozeni-sdk/next";
+   import { hasFeatureFlag } from "@nulogic/kuzila-sdk/next";
 
    export async function POST() {
      const user = await currentUser();

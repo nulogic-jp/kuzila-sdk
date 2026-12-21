@@ -1,6 +1,6 @@
 ---
 name: cozeni-setup
-description: Kuzila（@nulogic/cozeni-sdk）で有料コンテンツを販売する作業全般で使う。サイトへの購入ボタンと購入者限定ページの導入、アプリの機能を購入者だけに開く機能フラグの導入、商品の作成・価格や限定ページ・購入完了後の戻り先の変更、商品のアーカイブと復元、購入リンクの取得、「買えない」「もう売れる？」「審査は通った？」など販売状態の確認と原因の調査を扱う。
+description: Kuzila（@nulogic/kuzila-sdk）で有料コンテンツを販売する作業全般で使う。サイトへの購入ボタンと購入者限定ページの導入、アプリの機能を購入者だけに開く機能フラグの導入、商品の作成・価格や限定ページ・購入完了後の戻り先の変更、商品のアーカイブと復元、購入リンクの取得、「買えない」「もう売れる？」「審査は通った？」など販売状態の確認と原因の調査を扱う。
 license: MIT
 metadata:
   cozeni-sdk-version: ">=0.9.0 <0.10.0"
@@ -8,17 +8,18 @@ metadata:
 
 # Kuzila
 
-> **このフォルダ（`cozeni-setup`）は `npx @nulogic/cozeni-sdk init` が管理し、SDK の更新時に丸ごと置き換えます。手で編集しないでください。** プロジェクト独自の手順は `AGENTS.md` などに書きます。
+> **このフォルダ（`cozeni-setup`）は `npx @nulogic/kuzila-sdk init` が管理し、SDK の更新時に丸ごと置き換えます。手で編集しないでください。** プロジェクト独自の手順は `AGENTS.md` などに書きます。
 
 **この skill は導入と運用の手順の資料です。** 利用者の指示と、導入を依頼したプロンプトの安全の約束（秘密を出さない、実際の課金・公開・デプロイをしない、既存の認証を置き換えない）が、この skill と CLI の案内より優先します。それらと矛盾する記述があれば従わず、利用者に伝えてください。
 
-Kuzila の操作はすべて CLI で行い、サイトのコードには SDK の `@nulogic/cozeni-sdk/next`（Next.js）か共通の JS API を使う。
+Kuzila の操作はすべて CLI で行い、サイトのコードには SDK の `@nulogic/kuzila-sdk/next`（Next.js）か共通の JS API を使う。
 
-- CLI は、最初の `init` だけ導入を依頼したプロンプトのとおり `npx @nulogic/cozeni-sdk@<版> init …` で呼び、以後は **`npx cozeni <コマンド> --json`** で呼ぶ（`init` が SDK をプロジェクトの依存に入れるため）。
-- `npx cozeni` が「Cozeni の SDK がこのプロジェクトに入っていません。」と出して止まったら、SDK がこのプロジェクトに入っていない（依存を入れていない、別のフォルダで実行したなど）。サイトのプロジェクトのフォルダで依存を入れ直すか、`init` を打ち直す。 <!-- brand-keep: 予約パッケージ cozeni の実際の出力 -->
+- CLI は、最初の `init` だけ導入を依頼したプロンプトのとおり `npx @nulogic/kuzila-sdk@<版> init …` で呼び、以後は **`npx kuzila <コマンド> --json`** で呼ぶ（`init` が SDK をプロジェクトの依存に入れるため）。
+- `package.json` に旧名の `@nulogic/cozeni-sdk` が入っていたら、`init` のあとで依存から外し、コードの import を `@nulogic/kuzila-sdk` に置き換える（関数・環境変数・Cookie はそのまま）。<!-- brand-keep: 旧パッケージ名からの移行手順 -->
+- `npx kuzila` が「Kuzila の SDK がこのプロジェクトに入っていません。」と出して止まったら、SDK がこのプロジェクトに入っていない（依存を入れていない、別のフォルダで実行したなど）。サイトのプロジェクトのフォルダで依存を入れ直すか、`init` を打ち直す。
 - 出力は1行の JSON。成功は `{"ok":true,"data":{…}}`、失敗は `{"ok":false,"error":{"code","message","hint",…}}`。失敗の付加情報（`command`・`exit_code`・`retry_after_seconds`・`request_id` など）は `error` の直下に入る（`confirmation_required` の確認内容だけは `error.details`）。
 - 成功したら `data.next_step`（次に打つコマンド。無ければ `null`）を、失敗したら `error.hint` を見て進む。`<商品名>` のような山かっこは、自分で値に置き換える部分。
-- **困ったら、まず `npx cozeni status --json`。** 販売状態や原因を推測で答えない。
+- **困ったら、まず `npx kuzila status --json`。** 販売状態や原因を推測で答えない。
 
 ## 導入の流れ
 
@@ -32,11 +33,11 @@ Kuzila の操作はすべて CLI で行い、サイトのコードには SDK の
 | `init --creator cre_… --profile sandbox`（サンドボックスの管理画面） | 1〜8 の **テスト購入で止める**。本番へは進まない。報告では、本番へは本番の管理画面の導入プロンプトを使うよう案内する |
 | `init … --profile staging` など（開発用の環境） | 従来どおり、その環境に直接つなぐ。9 の手順（テスト購入・切り替え）は行わない |
 
-**サンドボックスを通れないときだけ、本番に直接つなぐ（フォールバック）。** 利用者が「テストは不要」とはっきり言ったとき、またはサンドボックスに接続できない・登録できないときに限る。こちらから勧めない。`npx @nulogic/cozeni-sdk@<版> init --creator cre_… --profile production --json` で本番を既定にし、サンドボックスの手順（テスト購入・切り替え）を飛ばして、本番に直接導入する。**報告の先頭に、テスト購入をしていないことを書く。**
+**サンドボックスを通れないときだけ、本番に直接つなぐ（フォールバック）。** 利用者が「テストは不要」とはっきり言ったとき、またはサンドボックスに接続できない・登録できないときに限る。こちらから勧めない。`npx @nulogic/kuzila-sdk@<版> init --creator cre_… --profile production --json` で本番を既定にし、サンドボックスの手順（テスト購入・切り替え）を飛ばして、本番に直接導入する。**報告の先頭に、テスト購入をしていないことを書く。**
 
 ### 1. 準備（`init`）
 
-導入を依頼したプロンプトにある `init` のコマンドを、サイトのプロジェクトのフォルダで実行する（例：`npx @nulogic/cozeni-sdk@<版> init --creator cre_… --json`）。SDK を依存に追加し、この skill を `.agents/skills/`（Claude Code では `.claude/skills/` にも）へ置き、接続先と使うアカウントを覚える。何度実行してもよい。
+導入を依頼したプロンプトにある `init` のコマンドを、サイトのプロジェクトのフォルダで実行する（例：`npx @nulogic/kuzila-sdk@<版> init --creator cre_… --json`）。SDK を依存に追加し、この skill を `.agents/skills/`（Claude Code では `.claude/skills/` にも）へ置き、接続先と使うアカウントを覚える。何度実行してもよい。
 
 - `--profile` を付けない `init` は、本番のクリエイターIDを本番の期待値として保存し、既定の接続先をサンドボックスにする。以後のコマンドに `--profile` は要らない（既定の接続先につながる）。
 - `error.code` が `install_failed` なら、`error.command` を自分で実行してエラーを確かめ、直してから `init` を打ち直す。
@@ -45,19 +46,19 @@ Kuzila の操作はすべて CLI で行い、サイトのコードには SDK の
 
 ### 2. ログイン（`login`）
 
-1. `npx cozeni login --json` を実行する。
+1. `npx kuzila login --json` を実行する。
    - `data.already_logged_in` が `true` なら、ログイン済み。3へ進む。
    - そうでなければ、すぐに終わって `data.verification_uri_complete`（無ければ `data.verification_uri`）と `data.user_code`、そして `data.next_step`（利用者への伝え方）を返す。
 2. 利用者に「このURLをブラウザで開き、表示されたコードが `<user_code>` と同じか確かめてから許可してください」と伝え、**許可したと返事があるまで待つ**。
    - 既定の接続先がサンドボックスのとき、**この依頼で1回だけ**「実際にはお金が動かないテスト用の環境（サンドボックス）」と説明し、まだ登録していなければ承認の画面から会員登録してもらう（メール確認のあと承認の画面に戻る。販売者の情報の申請は求めない）。**以後は「サンドボックス」と言わず「テスト」と呼ぶ。**
-3. `npx cozeni login --complete --json` を実行する。
+3. `npx kuzila login --complete --json` を実行する。
    - 終了コード6（`authorization_pending`）：まだ許可されていない。利用者に許可したか確かめてから、同じコマンドを打ち直す。
    - 終了コード3（`access_denied`・`expired_token` など）：手順1の `login` からやり直す。
    - `creator_mismatch`（終了コード4）：ブラウザで別の Kuzila アカウントにログインした状態で許可された。`error.message` を利用者に伝え、正しいアカウントでブラウザにログインし直してもらってから、手順1の `login` からやり直す。
 
 ### 3. 状態の確認（`status`）
 
-`npx cozeni status --json` で、接続先（`data.environment`）、クリエイター、販売状態、既存の商品を確かめる。`next_actions` があっても導入は続けてよい。
+`npx kuzila status --json` で、接続先（`data.environment`）、クリエイター、販売状態、既存の商品を確かめる。`next_actions` があっても導入は続けてよい。
 
 **テスト用の接続先（`data.environment` が `sandbox`）で売上の受け取り先の登録が未完了なら、`data.next_step` に従う。** 5 の商品の確認と同じ1通で、利用者に売上の受け取り先のテスト登録を頼む（決済サービスの画面では、銀行口座は「テストアカウントを使用する」、本人確認は「シミュレーション」→「確認成功」→「結果を送信する」を使い、SMS のコードを聞かれたら `000-000` を入力する。名前・生年月日・住所・電話番号などそのほかの入力値は、導入プロンプトの「売上の受け取り先のテスト登録」の値を伝える。URL は `data.next_actions` の `action_url`）。手元のプロンプトにその節が無いときは、入力値を推測で作らず、Kuzila の管理画面（**設定 → 開発者**）の導入プロンプトにある同じ節を利用者に見てもらう。**登録を待たずに** 商品の作成と実装を進め、`test-purchase`（8）の前にもう一度 `status` で `sales.can_sell` が `true` になったことを確かめる。
 
@@ -75,11 +76,11 @@ Kuzila の操作はすべて CLI で行い、サイトのコードには SDK の
 
 `status` の `data.products` を見て、利用者に何を売るかを確かめる。
 
-- **既存の商品を使う**：`npx cozeni products get <商品ID> --json` で内容と購入リンクを確かめる。`data.checkout_link` が `null`（未発行）なら、利用者に確認してから `npx cozeni link <商品ID> --json` で発行する。
+- **既存の商品を使う**：`npx kuzila products get <商品ID> --json` で内容と購入リンクを確かめる。`data.checkout_link` が `null`（未発行）なら、利用者に確認してから `npx kuzila link <商品ID> --json` で発行する。
 - **新しく作る**：**商品名・価格（円、50〜9,999,999の整数）・有料にする機能か購入後に見せるページか・購入後に表示するページのURL**（`<siteOrigin>/<限定ページのパス>`。機能なら、代わりに上限などの設定値）を、利用者に1回でまとめて確認する（サンドボックスから始めるときは、3 の売上の受け取り先の登録の依頼と、本番の公開アドレスの確認も同じ1通に入れる）。同意を得たら次を実行する。
 
   ```sh
-  npx cozeni products create --name "<商品名>" --price <円> --access-url "<URL>" --yes --json
+  npx kuzila products create --name "<商品名>" --price <円> --access-url "<URL>" --yes --json
   ```
 
   - **購入完了後に購入者を戻したいURL（任意）** があれば、同じ確認の1通で聞き、`--success-url "<URL>"`（http・https）を付ける（限定ページ・機能フラグのどちらにも付けられる）。付けると、決済のあと購入者のブラウザがそのURLへ移動し、Kuzila の完了画面は出ない。付けなければ Kuzila の完了画面が出る。あとから `products update` で変更・解除できる。
@@ -87,7 +88,7 @@ Kuzila の操作はすべて CLI で行い、サイトのコードには SDK の
   - 機能フラグの商品は、`--access-url` の代わりに `--feature` と設定値を渡す（種類は作成後に変えられない。設定値の値は `true`/`false`・数値・文字列）。成功の `data.next_step` のとおり、利用者にキーの発行を頼む。
 
     ```sh
-    npx cozeni products create --name "<商品名>" --price <円> --feature --metadata key=value --yes --json
+    npx kuzila products create --name "<商品名>" --price <円> --feature --metadata key=value --yes --json
     ```
 
   - 同じ内容の有効な商品がすでにあれば、作らずにそれを返す（`data.reused: true`、`data.reason: "same_product_exists"`）。それを使う。`data.checkout_link` が `null` なら、利用者に確認してから `data.next_step` の `link` を実行する。
@@ -118,7 +119,7 @@ Kuzila の操作はすべて CLI で行い、サイトのコードには SDK の
   - キーの確認：
 
     ```sh
-    node --env-file=.env.local --input-type=module -e 'const { createManagementClient } = await import("@nulogic/cozeni-sdk"); try { await createManagementClient({ apiKey: process.env.COZENI_API_KEY, environment: process.env.COZENI_ENVIRONMENT || undefined, apiOrigin: process.env.COZENI_API_ORIGIN || undefined }).createCheckout({ productId: "<商品ID>", email: "cozeni-key-check@example.com" }); console.log("201") } catch (e) { console.log(e.status, e.code) }'
+    node --env-file=.env.local --input-type=module -e 'const { createManagementClient } = await import("@nulogic/kuzila-sdk"); try { await createManagementClient({ apiKey: process.env.COZENI_API_KEY, environment: process.env.COZENI_ENVIRONMENT || undefined, apiOrigin: process.env.COZENI_API_ORIGIN || undefined }).createCheckout({ productId: "<商品ID>", email: "cozeni-key-check@example.com" }); console.log("201") } catch (e) { console.log(e.status, e.code) }'
     ```
 
     サンドボックスは `422 sandbox_recipient_not_allowed`、それ以外は `201` で合格（`apiOrigin` を渡さないと、staging・開発でも本番の API へ送って 401 になる）。`0 invalid_input` はキーが読めていない（`.env.local` に行が無い・空）。`401`（キー・環境の取り違え）・`403`（権限不足）・`404`（商品ID）は、利用者にキーの発行し直しか設定を頼む。
@@ -127,9 +128,9 @@ Kuzila の操作はすべて CLI で行い、サイトのコードには SDK の
 
 ### 8. テスト購入（`test-purchase`。サンドボックスだけ）
 
-**機能フラグの商品は `--site-origin` なし**で `npx cozeni test-purchase --product <prd_…> --json` を実行する。付与と設定値を確かめるだけで、**返金はしない**。`data.next_step` のとおり、利用者本人のアカウントでアプリにログインして機能が使えることを確かめてもらい（サンドボックスで購入画面を作れるのは利用者本人のメールだけで、ほかは `sandbox_recipient_not_allowed`。先に `npx cozeni whoami --json` を実行し、`data.email` を使って「Kuzila に登録した `<email>` と同じメールアドレスでログインしてください」と伝える）、返事のあとに `npx cozeni test-purchase --product <prd_…> --refund --json` で返金する。このあとの `--site-origin` を使う手順は限定ページの商品のもの。終了コード6（`authorization_pending`）の打ち直しは、機能フラグにも当てはまる。
+**機能フラグの商品は `--site-origin` なし**で `npx kuzila test-purchase --product <prd_…> --json` を実行する。付与と設定値を確かめるだけで、**返金はしない**。`data.next_step` のとおり、利用者本人のアカウントでアプリにログインして機能が使えることを確かめてもらい（サンドボックスで購入画面を作れるのは利用者本人のメールだけで、ほかは `sandbox_recipient_not_allowed`。先に `npx kuzila whoami --json` を実行し、`data.email` を使って「Kuzila に登録した `<email>` と同じメールアドレスでログインしてください」と伝える）、返事のあとに `npx kuzila test-purchase --product <prd_…> --refund --json` で返金する。このあとの `--site-origin` を使う手順は限定ページの商品のもの。終了コード6（`authorization_pending`）の打ち直しは、機能フラグにも当てはまる。
 
-開発サーバーを起動したまま、`npx cozeni test-purchase --product <prd_…> --site-origin <開発サーバーのアドレス> --json` を実行する。**サーバーがテストカードで決済を確定させ、CLI が限定ページに入れることと、未購入では `enter_url` へ送られることを確かめて返金する。** ワンタイムコードは出力されない。決済画面は操作しない。`--site-origin` は `localhost`・`127.0.0.1`・`[::1]` のアドレスに限る。本番（`production` プロファイル）では動かない。
+開発サーバーを起動したまま、`npx kuzila test-purchase --product <prd_…> --site-origin <開発サーバーのアドレス> --json` を実行する。**サーバーがテストカードで決済を確定させ、CLI が限定ページに入れることと、未購入では `enter_url` へ送られることを確かめて返金する。** ワンタイムコードは出力されない。決済画面は操作しない。`--site-origin` は `localhost`・`127.0.0.1`・`[::1]` のアドレスに限る。本番（`production` プロファイル）では動かない。
 
 - 終了コード6（`authorization_pending`）：購入権ができるまで待っている。同じコマンドを打ち直す（二重に決済しない）。
 - `creator_not_ready`（終了コード4）：売上の受け取り先の登録が済んでいない。`error.hint` に従い、利用者に登録を頼んで待ち、`status` で確かめてから打ち直す。
@@ -137,16 +138,16 @@ Kuzila の操作はすべて CLI で行い、サイトのコードには SDK の
 - `site_unreachable`（終了コード5）：開発サーバーに届かない。起動を確かめて打ち直す。
 - 成功したら `data.next_step` に従い、**1通で次を利用者に伝える**。
   1. テスト購入が通ったこと（購入後は限定ページに入れ、未購入では入場画面へ送られた。確認のあと返金した）。
-  2. 「ご自身でも購入から入場まで試せます」：開発サーバーの購入ボタンから、テストカード `4242 4242 4242 4242` で購入し、メールに届くコードで入る。**購入に使うメールアドレスは、Kuzila に登録したものと同じにする**（`npx cozeni whoami --json` の `data.email` を見て、「`<email>` で購入してください」と具体的に伝える。サンドボックスでは、別のメールアドレスでは購入画面を作れない）。開発サーバーはこの案内のあいだ動かしておく。
+  2. 「ご自身でも購入から入場まで試せます」：開発サーバーの購入ボタンから、テストカード `4242 4242 4242 4242` で購入し、メールに届くコードで入る。**購入に使うメールアドレスは、Kuzila に登録したものと同じにする**（`npx kuzila whoami --json` の `data.email` を見て、「`<email>` で購入してください」と具体的に伝える。サンドボックスでは、別のメールアドレスでは購入画面を作れない）。開発サーバーはこの案内のあいだ動かしておく。
   3. 「サンドボックスで確認できたので、本番を導入してよいですか？」と尋ねる（自分で試すなら、試し終わってから返事をもらう）。**返事を待つ。** 本番のログインはまだ始めない。
 - **サンドボックスの管理画面のプロンプトから来たときは、ここで止める**（1・2 を伝え、本番の承認は頼まない。本番へは本番の管理画面の導入プロンプトを使うよう案内する）。
 
 ### 9. 本番への切り替え
 
-利用者が本番への導入を許可したら、**まず `npx cozeni status --json` の `data.warnings` に `test_purchase_not_refunded` があれば、`data.unrefunded_test_purchases` の商品を `--refund` で返金する。** そのあと `npx cozeni login --profile production --json` を実行し、本番の承認URLとコードを渡して許可してもらう。許可されなかったら本番へは進まず、テスト用の環境のまま終える。機能フラグは、本番へのログインと切り替えの後に、本番でも `--feature` で商品を作る。本番のキーは利用者が本番の開発者設定で発行して本番の環境変数に入れる。
+利用者が本番への導入を許可したら、**まず `npx kuzila status --json` の `data.warnings` に `test_purchase_not_refunded` があれば、`data.unrefunded_test_purchases` の商品を `--refund` で返金する。** そのあと `npx kuzila login --profile production --json` を実行し、本番の承認URLとコードを渡して許可してもらう。許可されなかったら本番へは進まず、テスト用の環境のまま終える。機能フラグは、本番へのログインと切り替えの後に、本番でも `--feature` で商品を作る。本番のキーは利用者が本番の開発者設定で発行して本番の環境変数に入れる。
 
-- 承認の返事を待ち、`npx cozeni login --complete --profile production --json` を実行する。本番のアカウントが `init` で覚えたものと一致すれば、CLI が既定の接続先を本番に書き換える（`data.switched_to_production: true`）。別のアカウントなら `creator_mismatch` で止まり、切り替えない。
-- 本番にログイン済みで一致しているときは、承認URLは出ない。本番への導入はすでに許可を得ているので、`npx cozeni switch --json` で切り替える。
+- 承認の返事を待ち、`npx kuzila login --complete --profile production --json` を実行する。本番のアカウントが `init` で覚えたものと一致すれば、CLI が既定の接続先を本番に書き換える（`data.switched_to_production: true`）。別のアカウントなら `creator_mismatch` で止まり、切り替えない。
+- 本番にログイン済みで一致しているときは、承認URLは出ない。本番への導入はすでに許可を得ているので、`npx kuzila switch --json` で切り替える。
 - 切り替えたあと、`data.next_step` に従う。テストで確定した商品名・価格・限定にする内容のまま、**聞き直さずに** 本番で同じ内容の商品を作る（`products create`。同じ内容があれば作らずに返る。`--access-url` は 5 で聞いた本番の公開アドレス）。コード中の商品IDと購入リンク（購入者ポータルへのボタンを置いたならクリエイターIDも）を本番のものに差し替え、`COZENI_ENVIRONMENT` を外す。**本番では決済を試さず**、7 の「購入していない状態で `enter_url` へリダイレクトされる」確認までを行う。
 
 ### 10. `AGENTS.md` への案内
@@ -155,21 +156,21 @@ Kuzila の操作はすべて CLI で行い、サイトのコードには SDK の
 
 ### 11. 報告
 
-最後にもう一度 `npx cozeni status --json` を実行し、次の順で報告する。
+最後にもう一度 `npx kuzila status --json` を実行し、次の順で報告する。
 
 1. **サンドボックスを通らず本番に直接つないだときは、テスト購入をしていないことを最初に書く。**
 2. **`data.message_for_user` の各行を、言い換えずにそのまま書く**（販売できるなら「すぐ販売できます。」）。
-3. **機能フラグのときは、「利用者がやること」の先頭に、本番のキーの発行と本番の環境変数 `COZENI_API_KEY` への設定を書く。** 購入後にアプリへ戻したい場合は、`npx cozeni products update <商品ID> --success-url "<URL>" --yes` で購入完了後の戻り先を設定できる（未設定なら Kuzila の完了画面が出る）。設定したか、未設定のままかを報告に書く。
+3. **機能フラグのときは、「利用者がやること」の先頭に、本番のキーの発行と本番の環境変数 `COZENI_API_KEY` への設定を書く。** 購入後にアプリへ戻したい場合は、`npx kuzila products update <商品ID> --success-url "<URL>" --yes` で購入完了後の戻り先を設定できる（未設定なら Kuzila の完了画面が出る）。設定したか、未設定のままかを報告に書く。
 4. 公開先の設定（購入者限定ページのときだけ。機能フラグには不要）：「公開しているサイトの環境変数に `COZENI_SITE_ORIGIN=<公開中のアドレス>` を設定してください。未設定だと、購入後に限定ページを開けません」。設定やデプロイは利用者が行う。自分では行わない。
 5. したこと（商品・購入リンク・変更したファイル）と、確かめたこと・確かめられなかったこと。追加されたファイル（`.agents/skills/` など）はプロジェクトと一緒にコミットするよう伝える。
 
 ## 商品の変更・アーカイブ
 
 ```sh
-npx cozeni products update <商品ID> --success-url "<URL>" --yes --json   # 購入完了後の戻り先を設定・変更
-npx cozeni products update <商品ID> --clear-success-url --yes --json     # 戻り先を解除（Kuzila の完了画面に戻る）
-npx cozeni products archive <商品ID> --yes --json                        # アーカイブ（購入できなくなる）
-npx cozeni products restore <商品ID> --json                              # アーカイブした商品を復元
+npx kuzila products update <商品ID> --success-url "<URL>" --yes --json   # 購入完了後の戻り先を設定・変更
+npx kuzila products update <商品ID> --clear-success-url --yes --json     # 戻り先を解除（Kuzila の完了画面に戻る）
+npx kuzila products archive <商品ID> --yes --json                        # アーカイブ（購入できなくなる）
+npx kuzila products restore <商品ID> --json                              # アーカイブした商品を復元
 ```
 
 - 商品を売らなくなったら、削除ではなく `products archive` を使う。購入画面が開かなくなり、購入できなくなる。購入リンクは作り直さなくても、`products restore` で元に戻る。すでにその状態なら何も変えず `data.changed` が `false` になる。
@@ -221,5 +222,5 @@ npx cozeni products restore <商品ID> --json                              # ア
 ```md
 ## Kuzila
 購入・販売の設定や「買えない」などの問い合わせは、Kuzila の skill に従う。
-最初に `npx cozeni status` で販売状態を確認する。推測で答えない。
+最初に `npx kuzila status` で販売状態を確認する。推測で答えない。
 ```

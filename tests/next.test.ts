@@ -415,7 +415,7 @@ describe("portalRedirect(creatorId)", () => {
     // 引数は固定文の1つだけ（URL・コード・IDの値を足していない）。
     expect(err.mock.calls).toEqual([
       [
-        "[cozeni] 購入者ポータルへのリンクの応答を確認できませんでした。portalRedirect() に渡したクリエイターIDと、接続先の環境（COZENI_ENVIRONMENT）が合っているかを確認してください。",
+        "[kuzila] 購入者ポータルへのリンクの応答を確認できませんでした。portalRedirect() に渡したクリエイターIDと、接続先の環境（COZENI_ENVIRONMENT）が合っているかを確認してください。",
       ],
     ]);
   });
@@ -533,7 +533,7 @@ describe("COZENI_ENVIRONMENT", () => {
     await next.entitlement("prd_1");
     expect(info).toHaveBeenCalledTimes(1);
     expect(info).toHaveBeenCalledWith(
-      `[cozeni] 接続先: サンドボックス（${SANDBOX}）`,
+      `[kuzila] 接続先: サンドボックス（${SANDBOX}）`,
     );
   });
   it("本番ビルドでは接続先をログに出さない", async () => {
@@ -552,9 +552,9 @@ describe("機能フラグの3関数（COZENI_API_KEYを環境変数から読む�
   const PUBLIC_KEY = `cozeni_sk_${"a".repeat(64)}`;
   const EMAIL = "hanako@example.com";
   const MISSING =
-    "[cozeni] COZENI_API_KEY が設定されていません。管理画面の開発者設定で発行したキーを、サーバーの環境変数に設定してください。";
+    "[kuzila] COZENI_API_KEY が設定されていません。管理画面の開発者設定で発行したキーを、サーバーの環境変数に設定してください。";
   const BROWSER_KEY =
-    "[cozeni] NEXT_PUBLIC_COZENI_API_KEY はブラウザに渡ります。キーを消して失効させ、COZENI_API_KEY（NEXT_PUBLIC_ を付けない）に設定し直してください。";
+    "[kuzila] NEXT_PUBLIC_COZENI_API_KEY はブラウザに渡ります。キーを消して失効させ、COZENI_API_KEY（NEXT_PUBLIC_ を付けない）に設定し直してください。";
   const state = {
     customer_id: "cus_1",
     feature_flags: [

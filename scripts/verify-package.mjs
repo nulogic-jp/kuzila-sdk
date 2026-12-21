@@ -188,6 +188,8 @@ try {
   const manifest = JSON.parse(
     await readFile(join(temporary, "package", "package.json"), "utf8"),
   );
+  assert.equal(manifest.bin?.kuzila, "dist/cli/main.js");
+  // 旧名のコマンドも残す。導入済みサイトの skill や手順が `npx cozeni` を呼ぶため。brand-keep: 旧名のコマンドを残す理由
   assert.equal(manifest.bin?.cozeni, "dist/cli/main.js");
   const cli = join(temporary, "package", "dist/cli/main.js");
   assert.ok(
@@ -225,19 +227,19 @@ try {
   // init は配布物の中の skill を見つけてコピーできる。同じ版を入れ済みの
   // プロジェクトにして、package manager を起動させない（通信しない）。
   const site = join(temporary, "site");
-  const installed = join(site, "node_modules", "@nulogic", "cozeni-sdk");
+  const installed = join(site, "node_modules", "@nulogic", "kuzila-sdk");
   await mkdir(join(site, ".git"), { recursive: true });
   await mkdir(installed, { recursive: true });
   await writeFile(
     join(site, "package.json"),
     JSON.stringify({
       name: "site",
-      dependencies: { "@nulogic/cozeni-sdk": packed.version },
+      dependencies: { "@nulogic/kuzila-sdk": packed.version },
     }),
   );
   await writeFile(
     join(installed, "package.json"),
-    JSON.stringify({ name: "@nulogic/cozeni-sdk", version: packed.version }),
+    JSON.stringify({ name: "@nulogic/kuzila-sdk", version: packed.version }),
   );
   const initialized = JSON.parse(
     execFileSync(

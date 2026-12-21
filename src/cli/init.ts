@@ -22,7 +22,7 @@ import type { Output } from "./commands.js";
 import { CliError } from "./errors.js";
 import { CREATOR_ID, type Store } from "./store.js";
 
-export const PACKAGE_NAME = "@nulogic/cozeni-sdk";
+export const PACKAGE_NAME = "@nulogic/kuzila-sdk";
 
 /** 子プロセスの実行。出力は受け取らない（トークン等を転記しないため）。 */
 export type RunCommand = (

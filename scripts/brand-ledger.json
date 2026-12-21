@@ -5,15 +5,15 @@
       "display": 1
     },
     "README.md": {
-      "legacy": 8,
-      "display": 11
+      "legacy": 4,
+      "display": 2
     },
     "SECURITY.md": {
       "legacy": 2,
       "display": 1
     },
     "examples/javascript-server/web-handler.mjs": {
-      "display": 3
+      "display": 2
     },
     "examples/javascript-server/web-handler.test.mjs": {
       "display": 2
@@ -33,20 +33,14 @@
     "examples/nextjs/app/portal/route.ts": {
       "display": 1
     },
-    "examples/nextjs/lib/cozeni.ts": {
-      "display": 2
-    },
     "examples/nextjs/tests/security.test.ts": {
       "display": 1
     },
-    "package.json": {
-      "display": 1
-    },
     "reserved/cozeni/README.md": {
-      "display": 3
+      "legacy": 3
     },
     "reserved/cozeni/bin/cozeni.js": {
-      "display": 2
+      "legacy": 2
     },
     "reserved/cozeni/package.json": {
       "display": 1
@@ -54,7 +48,7 @@
     "scripts/check-brand.ts": {
       "domain": 1,
       "legacy": 2,
-      "display": 15
+      "display": 17
     },
     "scripts/forbidden-content.mjs": {
       "domain": 1,
@@ -64,32 +58,20 @@
       "display": 1
     },
     "scripts/verify-package.mjs": {
+      "legacy": 1,
       "display": 2
     },
     "skills/cozeni-setup/SKILL.md": {
-      "legacy": 4,
-      "display": 25
-    },
-    "skills/cozeni-setup/references/javascript-server.md": {
-      "display": 1
-    },
-    "skills/cozeni-setup/references/nextjs.md": {
-      "display": 1
+      "legacy": 1
     },
     "src/cli/invocation.ts": {
-      "display": 4
-    },
-    "src/cli/main.ts": {
       "display": 2
     },
-    "src/cli/switch.ts": {
-      "display": 3
+    "src/cli/main.ts": {
+      "display": 1
     },
     "src/cli/test-purchase.ts": {
       "display": 1
-    },
-    "src/next.ts": {
-      "display": 8
     },
     "src/transport.ts": {
       "legacy": 6
@@ -97,21 +79,17 @@
     "tests/check-brand.test.ts": {
       "domain": 4,
       "legacy": 3,
-      "display": 9
+      "display": 10
     },
     "tests/cli-init.test.ts": {
-      "display": 6
-    },
-    "tests/cli-sandbox-flow.test.ts": {
-      "display": 7
+      "display": 1
     },
     "tests/cli-store.test.ts": {
       "display": 5
     },
     "tests/cli.test.ts": {
       "domain": 3,
-      "legacy": 3,
-      "display": 9
+      "legacy": 3
     },
     "tests/fixtures/README.md": {
       "display": 3
@@ -120,7 +98,7 @@
       "display": 6
     },
     "tests/next.test.ts": {
-      "display": 6
+      "display": 2
     },
     "tests/sdk.test.ts": {
       "domain": 1,

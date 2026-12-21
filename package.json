@@ -1,7 +1,7 @@
 {
-  "name": "@nulogic/cozeni-sdk",
+  "name": "@nulogic/kuzila-sdk",
   "version": "0.9.0",
-  "description": "Cozeni外部API用のサーバー向けJavaScript SDKとCLI",
+  "description": "Kuzila外部API用のサーバー向けJavaScript SDKとCLI",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -16,6 +16,7 @@
     "node": ">=20"
   },
   "bin": {
+    "kuzila": "dist/cli/main.js",
     "cozeni": "dist/cli/main.js"
   },
   "exports": {

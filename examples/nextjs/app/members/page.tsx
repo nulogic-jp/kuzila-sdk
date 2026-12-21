@@ -1,4 +1,4 @@
-import { AccessDenied, requireEntitlement } from "@nulogic/cozeni-sdk/next";
+import { AccessDenied, requireEntitlement } from "@nulogic/kuzila-sdk/next";
 import { PROTECTED_CONTENT } from "../../lib/content";
 import { PRODUCT_ID } from "../../lib/cozeni";
 import { submitProtectedAction } from "./actions";

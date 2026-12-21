@@ -209,7 +209,7 @@ describe("本番へのログイン（V-23）", () => {
     expect(data.already_logged_in).toBe(true);
     expect(data.next_step).toContain("本番を導入してよいですか");
     expect(data.next_step).toContain("許可をすでに得ていれば");
-    expect(data.next_step).toContain("npx cozeni switch");
+    expect(data.next_step).toContain("npx kuzila switch");
     expect(await defaultProfile()).toBe("sandbox");
   });
   it("承認が完了して一致すれば、既定を production に書き換え、差し替えの手順を返す", async () => {
@@ -310,7 +310,7 @@ describe("本番へのログイン（V-23）", () => {
       "実際にはお金が動かないテスト用の環境（サンドボックス）",
     );
     expect(step).toContain("会員登録");
-    expect(step).toContain("npx cozeni login --complete");
+    expect(step).toContain("npx kuzila login --complete");
     const production = cli(() => json(productionDeviceCode));
     await production.run("login", "--profile", "production", "--json");
     expect(production.parsed().data.next_step).not.toContain("サンドボックス");
@@ -486,7 +486,7 @@ describe("status（サンドボックスの売上の受け取り先の登録）"
         : json({ items: [], next_cursor: null }),
     );
     await t.run("status", "--json");
-    expect(t.parsed().data.next_step).toMatch(/^npx cozeni products create/);
+    expect(t.parsed().data.next_step).toMatch(/^npx kuzila products create/);
     expect(t.parsed().data.message_for_user.join("\n")).toContain(
       "売上の受け取り先を登録してください。",
     );
@@ -640,7 +640,7 @@ describe("test-purchase", () => {
     expect(step.indexOf("本番を導入してよいですか")).toBeLessThan(
       step.indexOf("login --profile production"),
     );
-    expect(step).not.toContain("先に `npx cozeni login --profile production");
+    expect(step).not.toContain("先に `npx kuzila login --profile production");
     for (const secret of [HANDOFF_CODE, CUSTOMER_COOKIE, sandboxKey]) {
       expect(out).not.toContain(secret);
       expect(err).not.toContain(secret);
@@ -1007,7 +1007,7 @@ describe("test-purchase", () => {
       });
       expect(data.next_step).toContain("daily_messages=100, plan=pro");
       expect(data.next_step).toContain(
-        `npx cozeni test-purchase --product ${PRODUCT_ID} --refund --json`,
+        `npx kuzila test-purchase --product ${PRODUCT_ID} --refund --json`,
       );
       // sandbox-first では、返金のあとに本番への許可の問いが続く。
       expect(data.next_step).toContain("本番を導入してよいですか？");
@@ -1043,7 +1043,7 @@ describe("test-purchase", () => {
         0,
       );
       expect(t.parsed().data.next_step).toContain(
-        `npx cozeni test-purchase --product ${PRODUCT_ID} --refund --profile sandbox --json`,
+        `npx kuzila test-purchase --product ${PRODUCT_ID} --refund --profile sandbox --json`,
       );
     });
     it("--refund は返金だけを呼び、印を消す。nothing_to_refund でも成功", async () => {
@@ -1378,7 +1378,7 @@ describe("返金していないテスト購入（機能フラグ）", () => {
     url.endsWith("/account")
       ? json(account("sandbox"))
       : json({ items: [], next_cursor: null });
-  const refundCommand = `npx cozeni test-purchase --product ${PRODUCT_ID} --refund`;
+  const refundCommand = `npx kuzila test-purchase --product ${PRODUCT_ID} --refund`;
 
   beforeEach(async () => {
     await sandboxFirst();

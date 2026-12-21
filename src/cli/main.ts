@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// `cozeni` コマンドの実体。案内では init を `npx @nulogic/cozeni-sdk init`、
-// 以後を `npx cozeni <コマンド>` で呼ぶ（呼び出し名は invocation.ts）。
+// `kuzila` コマンド（旧名 `cozeni` も同じ）の実体。案内では init を `npx @nulogic/kuzila-sdk init`、
+// 以後を `npx kuzila <コマンド>` で呼ぶ（呼び出し名は invocation.ts）。
 import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
 import { run } from "./run.js";

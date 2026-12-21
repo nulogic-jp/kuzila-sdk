@@ -1,5 +1,5 @@
 "use server";
-import { entitlement } from "@nulogic/cozeni-sdk/next";
+import { entitlement } from "@nulogic/kuzila-sdk/next";
 import { PROTECTED_CONTENT } from "../../lib/content";
 import { PRODUCT_ID } from "../../lib/cozeni";
 

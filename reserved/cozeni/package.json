@@ -1,7 +1,7 @@
 {
   "name": "cozeni",
-  "version": "0.0.1",
-  "description": "Placeholder for Cozeni by Nulogic. Use @nulogic/cozeni-sdk.",
+  "version": "0.0.2",
+  "description": "Placeholder for Kuzila (formerly Cozeni) by Nulogic. Use @nulogic/kuzila-sdk.",
   "license": "MIT",
   "author": "Nulogic",
   "repository": { "type": "git", "url": "git+https://github.com/nulogic-jp/cozeni-sdk.git" },

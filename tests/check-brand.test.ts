@@ -84,18 +84,26 @@ describe("findFinalBlockers", () => {
 });
 
 describe("findMissingKeepTokens", () => {
-  const all = [
-    ...KEEP_TOKENS.filter(
-      (name) => name !== "保存先のディレクトリ名 cozeni",
-    ).map((name) => ({
-      file: "src/a.ts",
-      text:
-        name === "cozeni_sk_"
-          ? "/^cozeni_sk_[0-9a-f]{64}$/"
-          : `const x = "${name}";`,
-    })),
-    { file: "src/cli/store.ts", text: 'return join(base, "cozeni");' },
-  ];
+  const special: Record<string, { file: string; text: string }> = {
+    "保存先のディレクトリ名 cozeni": {
+      file: "src/cli/store.ts",
+      text: 'return join(base, "cozeni");',
+    },
+    "旧名のコマンド cozeni": {
+      file: "package.json",
+      text: '"bin": { "cozeni": "dist/cli/main.js" }',
+    },
+  };
+  const all = KEEP_TOKENS.map(
+    (name) =>
+      special[name] ?? {
+        file: "src/a.ts",
+        text:
+          name === "cozeni_sk_"
+            ? "/^cozeni_sk_[0-9a-f]{64}$/"
+            : `const x = "${name}";`,
+      },
+  );
 
   it("CLIの保存先のディレクトリ名を変えたら見つける", () => {
     expect(

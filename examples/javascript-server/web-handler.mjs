@@ -4,7 +4,7 @@ import {
   customerCookie,
   enterRedirectResponse,
   trustedSiteUrl,
-} from "@nulogic/cozeni-sdk";
+} from "@nulogic/kuzila-sdk";
 
 const privateHeaders = {
   "Cache-Control": "private, no-store",
@@ -103,7 +103,7 @@ export function createWebHandler(config, dependencies = {}) {
     });
   const reportError = dependencies.reportError ?? ((operation) => {
     // コード、Cookie、例外本文、設定値はログへ含めない。
-    console.error("[cozeni] サーバー処理エラー", { operation });
+    console.error("[kuzila] サーバー処理エラー", { operation });
   });
 
   async function entitlement(request) {

@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "@nulogic/cozeni-sdk",
+      "name": "@nulogic/kuzila-sdk",
       "dependencies": {
         "server-only": "^0.0.1",
       },
