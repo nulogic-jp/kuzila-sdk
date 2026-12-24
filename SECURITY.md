@@ -8,7 +8,7 @@
 
 **公開Issueでは報告しないでください。**
 
-[Security Advisories](https://github.com/nulogic-jp/cozeni-sdk/security/advisories/new) から
+[Security Advisories](https://github.com/nulogic-jp/kuzila-sdk/security/advisories/new) から
 非公開で報告してください。次の内容が含まれていると調査が早く進みます。
 
 - 影響を受けるバージョン

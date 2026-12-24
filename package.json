@@ -5,7 +5,7 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/nulogic-jp/cozeni-sdk.git"
+    "url": "git+https://github.com/nulogic-jp/kuzila-sdk.git"
   },
   "publishConfig": {
     "registry": "https://registry.npmjs.org",
