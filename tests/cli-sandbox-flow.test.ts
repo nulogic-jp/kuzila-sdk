@@ -1448,7 +1448,7 @@ describe("返金していないテスト購入（機能フラグ）", () => {
 describe("skill の版", () => {
   it("同梱のskillの対応版にこの版が含まれ、test-purchase と switch を案内している", async () => {
     const skill = await readFile(
-      new URL("../skills/cozeni-setup/SKILL.md", import.meta.url),
+      new URL("../skills/kuzila-setup/SKILL.md", import.meta.url),
       "utf8",
     );
     const { version } = JSON.parse(
@@ -1463,7 +1463,7 @@ describe("skill の版", () => {
   });
   it("skill は機能フラグの前にログインとメールアドレスの本人確認を確かめ、無ければ購入者限定ページで進める", async () => {
     const skill = await readFile(
-      new URL("../skills/cozeni-setup/SKILL.md", import.meta.url),
+      new URL("../skills/kuzila-setup/SKILL.md", import.meta.url),
       "utf8",
     );
     expect(skill).toContain("ログインのメールアドレスの本人確認");
@@ -1480,7 +1480,7 @@ describe("skill の版", () => {
   });
   it("nextjs.md と javascript-server.md の機能フラグは、画面とAPIの両方で hasFeatureFlag を呼び、NEXT_PUBLIC_ にしないと書く", async () => {
     const nextjs = await readFile(
-      new URL("../skills/cozeni-setup/references/nextjs.md", import.meta.url),
+      new URL("../skills/kuzila-setup/references/nextjs.md", import.meta.url),
       "utf8",
     );
     const section = nextjs.slice(nextjs.indexOf("## 7. 機能フラグ"));
@@ -1493,7 +1493,7 @@ describe("skill の版", () => {
     expect(section).toContain("利用者本人");
     const server = await readFile(
       new URL(
-        "../skills/cozeni-setup/references/javascript-server.md",
+        "../skills/kuzila-setup/references/javascript-server.md",
         import.meta.url,
       ),
       "utf8",
@@ -1503,7 +1503,7 @@ describe("skill の版", () => {
   });
   it("売上の受け取り先のテスト登録は、画面ごとのテスト用の操作と導入プロンプトの値で案内する（V-29）", async () => {
     const skill = await readFile(
-      new URL("../skills/cozeni-setup/SKILL.md", import.meta.url),
+      new URL("../skills/kuzila-setup/SKILL.md", import.meta.url),
       "utf8",
     );
     expect(skill).not.toContain("テストデータを使う");

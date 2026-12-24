@@ -120,4 +120,4 @@ jobs:
             assert.equal(metadata.version, process.env.PACKAGE_VERSION);
             await import(specifier);
           '
-          test -f "node_modules/${PACKAGE_NAME}/skills/cozeni-setup/SKILL.md"
+          test -f "node_modules/${PACKAGE_NAME}/skills/kuzila-setup/SKILL.md"

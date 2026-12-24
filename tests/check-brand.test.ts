@@ -42,7 +42,7 @@ describe("areaOf", () => {
   it("配布物（src・skills・examples・README）は利用者の領域", () => {
     for (const path of [
       "src/transport.ts",
-      "skills/cozeni-setup/SKILL.md",
+      "skills/kuzila-setup/SKILL.md",
       "examples/nextjs/app/page.tsx",
       "README.md",
     ])

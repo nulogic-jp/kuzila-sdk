@@ -1634,26 +1634,41 @@ describe("使い方と版の照合", () => {
   });
   it("同梱のskillはこの版のSDKに対応している", async () => {
     const skill = await readFile(
-      new URL("../skills/cozeni-setup/SKILL.md", import.meta.url),
+      new URL("../skills/kuzila-setup/SKILL.md", import.meta.url),
       "utf8",
     );
     const range = skillRange(skill);
     expect(range).toBeDefined();
     expect(satisfies(version, range ?? "")).toBe(true);
   });
-  it("skillの対応版とずれていれば警告だけ出して続ける", async () => {
-    await mkdir(join(home, ".claude", "skills", "cozeni-setup"), {
-      recursive: true,
-    });
+  const writeSkill = async (name: string, key: string, range: string) => {
+    const directory = join(home, ".claude", "skills", name);
+    await mkdir(directory, { recursive: true });
     await writeFile(
-      join(home, ".claude", "skills", "cozeni-setup", "SKILL.md"),
-      '---\nname: cozeni-setup\ndescription: x\nmetadata:\n  cozeni-sdk-version: ">=0.1.0 <0.2.0"\n---\n',
+      join(directory, "SKILL.md"),
+      `---\nname: ${name}\ndescription: x\nmetadata:\n  ${key}: "${range}"\n---\n`,
     );
+  };
+  it.each([
+    ["kuzila-setup", "kuzila-sdk-version"],
+    ["cozeni-setup", "cozeni-sdk-version"],
+  ])("%sの対応版とずれていれば警告だけ出して続ける", async (name, key) => {
+    await writeSkill(name, key, ">=0.1.0 <0.2.0");
     await saveLogin();
     const t = cli(() => json(account));
     const { code, err } = await t.run("whoami", "--json");
     expect(code).toBe(0);
+    expect(err).toContain(join(".claude", "skills", name, "SKILL.md"));
     expect(err).toContain("npx @nulogic/kuzila-sdk init");
+  });
+  it("同じ場所に新旧のskillがあれば、新しいほうだけを見る", async () => {
+    await writeSkill("kuzila-setup", "kuzila-sdk-version", `>=${version}`);
+    await writeSkill("cozeni-setup", "cozeni-sdk-version", ">=0.1.0 <0.2.0");
+    await saveLogin();
+    const t = cli(() => json(account));
+    const { code, err } = await t.run("whoami", "--json");
+    expect(code).toBe(0);
+    expect(err).not.toContain("警告: skill");
   });
 });
 

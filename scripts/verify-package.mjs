@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import {
+  cp,
   lstat,
   mkdir,
   mkdtemp,
@@ -35,15 +36,15 @@ const requiredFiles = [
   "dist/cli/run.js",
   "README.md",
   "LICENSE",
-  "skills/cozeni-setup/SKILL.md",
-  "skills/cozeni-setup/references/javascript-server.md",
-  "skills/cozeni-setup/references/nextjs.md",
+  "skills/kuzila-setup/SKILL.md",
+  "skills/kuzila-setup/references/javascript-server.md",
+  "skills/kuzila-setup/references/nextjs.md",
   "examples/nextjs/app/page.tsx",
   "examples/nextjs/app/members/page.tsx",
   "examples/nextjs/app/members/actions.ts",
   "examples/nextjs/app/api/protected/route.ts",
   "examples/nextjs/app/portal/route.ts",
-  "examples/nextjs/lib/cozeni.ts",
+  "examples/nextjs/lib/kuzila.ts",
   "examples/nextjs/lib/content.ts",
   "examples/nextjs/proxy.ts",
   "examples/nextjs/next.config.ts",
@@ -251,12 +252,30 @@ try {
   assert.equal(initialized.ok, true);
   assert.equal(initialized.data.sdk.installed, false);
   assert.equal(
-    await readFile(join(site, ".agents/skills/cozeni-setup/SKILL.md"), "utf8"),
+    await readFile(join(site, ".agents/skills/kuzila-setup/SKILL.md"), "utf8"),
     await readFile(
-      join(temporary, "package", "skills/cozeni-setup/SKILL.md"),
+      join(temporary, "package", "skills/kuzila-setup/SKILL.md"),
       "utf8",
     ),
   );
+
+  // 公開済みの版の旧名の skill が残るサイトで init すると、旧が消えて新が残る。
+  const legacy = join(site, ".agents/skills/cozeni-setup");
+  await cp(join(root, "tests/fixtures/legacy-skill-0.9.0"), legacy, {
+    recursive: true,
+  });
+  const migrated = JSON.parse(
+    execFileSync(
+      process.execPath,
+      [cli, "init", "--creator", "cre_example", "--json"],
+      { cwd: site, env: cliEnvironment, encoding: "utf8" },
+    ),
+  );
+  assert.deepEqual(migrated.data.legacy_skills, [
+    { path: ".agents/skills/cozeni-setup", status: "removed" },
+  ]);
+  await assert.rejects(lstat(legacy), { code: "ENOENT" });
+  await lstat(join(site, ".agents/skills/kuzila-setup/SKILL.md"));
 
   console.log(
     `配布検証成功: ${packed.name}@${packed.version} / ${files.length}ファイル / SDK・CLI・skill・examples / 内部情報・秘密なし`,

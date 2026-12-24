@@ -27,12 +27,12 @@ npx @nulogic/kuzila-sdk@0.9.0 init --creator <クリエイターID>
 
 1. 実行した場所から上へたどって `package.json` のある場所をプロジェクトのルートにする。
 2. `package.json` の `packageManager`（例 `pnpm@9.1.0`）、無ければ lockfile（`bun.lock`・`bun.lockb` → bun、`pnpm-lock.yaml` → pnpm、`yarn.lock` → yarn、`package-lock.json` か無し → npm）で package manager を決め、`@nulogic/kuzila-sdk@<実行した版>` を厳密な版で通常の依存として入れる。同じ版が依存に入っていれば入れ直さない。ワークスペースでは、リポジトリの端（`.git` のある場所）まで上位を探す。`packageManager` と lockfile が食い違えば選ばずに `package_manager_conflict` で止まる。
-3. 同梱のskill（[`skills/cozeni-setup/`](skills/cozeni-setup/SKILL.md)）を `.agents/skills/cozeni-setup` にコピーする。Claude Code の実行環境（`CLAUDECODE`）か、プロジェクトに `.claude/` があれば `.claude/skills/cozeni-setup` にもコピーする。シンボリックリンクは使わず、既存のものはこの版のskillで置き換える（同じ中身なら何もしない）。途中の `.agents`・`.agents/skills`・`.claude`・`.claude/skills` がシンボリックリンクだったり、実体がプロジェクトの外にあったりすれば、書き込まずに `unsafe_path` で止まる。
+3. 同梱のskill（[`skills/kuzila-setup/`](skills/kuzila-setup/SKILL.md)）を `.agents/skills/kuzila-setup` にコピーする。Claude Code の実行環境（`CLAUDECODE`）か、プロジェクトに `.claude/` があれば `.claude/skills/kuzila-setup` にもコピーする。シンボリックリンクは使わず、既存のものはこの版のskillで置き換える（同じ中身なら何もしない）。途中の `.agents`・`.agents/skills`・`.claude`・`.claude/skills` がシンボリックリンクだったり、実体がプロジェクトの外にあったりすれば、書き込まずに `unsafe_path` で止まる。新しいskillを置けたら、同じ場所にある旧名の `cozeni-setup` を片付ける。公開した版のまま（改行がCRLFになっただけを含む）なら消し、書き換え・ファイルの追加・シンボリックリンクなどがあれば残して知らせる（`data.legacy_skills`）。
 4. 接続先（プロファイル）と、そのプロファイルで使うクリエイターを設定ファイルに覚える（下の「既定のプロファイル」）。**`--profile` を付けずに `--creator` を渡すと、本番の管理画面の導入プロンプトの形として、本番のクリエイターIDを `production` の期待値に保存し、既定のプロファイルを `sandbox` にする**（サンドボックスではクリエイターを照合しない）。`--profile production` を付けると、サンドボックスを使わず本番に直接つなぐ。`--profile` も `--creator` も省略した再実行では、今の既定のプロファイルを引き継ぐ。保存済みのプロファイルは `--profile` だけで再初期化でき、接続先を指定し直す必要はない。
 
 package manager の出力は表示しません（認証情報を含みうるため）。失敗したら、実行したコマンド（`error.command`）と終了コード（`error.exit_code`）を `install_failed` で返すので、同じコマンドを手で実行して原因を確かめてください。手で入れる場合は `npm install @nulogic/kuzila-sdk`（または `bun add` / `pnpm add` / `yarn add`）です。
 
-skillは、いつどのCLIを呼ぶか、コードのどこに何を書くか、どう確かめて報告するかをAIに伝えます。追加されたskillはプロジェクトと一緒にcommitしてください。**`cozeni-setup` のフォルダは `init` が管理し、更新時に丸ごと置き換えます。手で編集せず、プロジェクト独自の手順は `AGENTS.md` などに書いてください。**frontmatterの `metadata.cozeni-sdk-version` に対応するSDKの版の範囲があり、CLIは起動時にこれを照合して、ずれていれば `init` での更新を促します。
+skillは、いつどのCLIを呼ぶか、コードのどこに何を書くか、どう確かめて報告するかをAIに伝えます。追加されたskillはプロジェクトと一緒にcommitしてください。**`kuzila-setup` のフォルダは `init` が管理し、更新時に丸ごと置き換えます。手で編集せず、プロジェクト独自の手順は `AGENTS.md` などに書いてください。**frontmatterの `metadata.kuzila-sdk-version`（旧名のskillは `cozeni-sdk-version`）に対応するSDKの版の範囲があり、CLIは起動時にこれを照合して、ずれていれば `init` での更新を促します。
 
 Kuzilaの管理画面（**設定 → 開発者**）の導入プロンプトは、この `init` を最初の1コマンドとしてAIに渡します。以後AIは、CLIの出力（`next_step`・`error.hint`）とskillに従って進みます。導入プロンプトを使わず、以下のリファレンスだけを見て自分で実装することもできます。その場合も `examples/` の実装が完全な参照になります。
 
@@ -570,6 +570,7 @@ Next.js 15のmiddlewareは、リダイレクト先のループバックのホス
 パッケージ名を `@nulogic/kuzila-sdk` に変えました。<!-- brand-keep: 旧パッケージ名からの移行手順 -->
 依存を入れ替え、import の `@nulogic/cozeni-sdk` を `@nulogic/kuzila-sdk` に置き換えてください。<!-- brand-keep: 旧パッケージ名からの移行手順 -->
 関数・環境変数（`COZENI_API_KEY` など）・Cookie・保存済みのログインはそのまま使えます。旧ドメインの値が残った設定も新ドメインとして読みます。
+skillの名前は `cozeni-setup` から `kuzila-setup` に変わりました。`init` は、書き換えていない旧skillを消し、書き換えてあれば残して知らせます。残ったものは、必要な内容を `AGENTS.md` などへ移してからフォルダごと消してください。<!-- brand-keep: 旧名からの移行手順 -->
 
 ### 0.3系からの移行
 

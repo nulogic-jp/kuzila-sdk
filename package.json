@@ -44,8 +44,8 @@
   },
   "files": [
     "dist",
-    "skills/cozeni-setup/SKILL.md",
-    "skills/cozeni-setup/references",
+    "skills/kuzila-setup/SKILL.md",
+    "skills/kuzila-setup/references",
     "README.md",
     "examples/nextjs/app",
     "examples/nextjs/lib",

@@ -25,7 +25,7 @@ import { protectedAction } from "../app/members/actions";
 import Members from "../app/members/page";
 import { GET as portalRoute } from "../app/portal/route";
 import { PROTECTED_CONTENT } from "../lib/content";
-import { CREATOR_ID, PRODUCT_ID } from "../lib/cozeni";
+import { CREATOR_ID, PRODUCT_ID } from "../lib/kuzila";
 import nextConfig from "../next.config";
 import { config, proxy } from "../proxy";
 

@@ -1,9 +1,11 @@
 // 利用者のプロジェクトに置かれたskillが、実行中のCLI（= SDK）の版に対応しているかを確かめる。
-// skillのfrontmatterの`metadata.cozeni-sdk-version`に版の範囲（例: ">=0.5.0 <0.6.0"）を書く。
+// skillのfrontmatterの`metadata.kuzila-sdk-version`に版の範囲（例: ">=0.5.0 <0.6.0"）を書く。
+// 旧名の skill（cozeni-setup）は`cozeni-sdk-version`。
 // ずれていても処理は止めず、警告だけ出す。
 import { readFile } from "node:fs/promises";
 import { join, relative } from "node:path";
 import { INIT_CLI } from "./invocation.js";
+import { LEGACY_SKILL } from "./legacy-skill.js";
 
 // `init`がコピーする場所（.agents・.claude）と、ほかのエージェントの場所、リポジトリ直下の`skills/`。
 const locations = [
@@ -58,10 +60,11 @@ export function satisfies(version: string, range: string): boolean | undefined {
 export function skillRange(text: string): string | undefined {
   const frontmatter = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text)?.[1];
   if (!frontmatter) return undefined;
-  const match = /^\s+cozeni-sdk-version:\s*["']?([^"'\r\n]+?)["']?\s*$/m.exec(
-    frontmatter,
-  );
-  return match?.[1];
+  const read = (key: string) =>
+    new RegExp(`^\\s+${key}:\\s*["']?([^"'\\r\\n]+?)["']?\\s*$`, "m").exec(
+      frontmatter,
+    )?.[1];
+  return read("kuzila-sdk-version") ?? read("cozeni-sdk-version");
 }
 
 /** 対応しないskillがあれば警告文を返す。見つからない・読めない場合は何も返さない。 */
@@ -70,16 +73,20 @@ export async function skillVersionWarning(
   version: string,
 ): Promise<string | undefined> {
   for (const location of locations) {
-    const path = join(cwd, location, "cozeni-setup", "SKILL.md");
-    let text: string;
-    try {
-      text = await readFile(path, "utf8");
-    } catch {
-      continue;
+    // 同じ場所に新しい名前があれば、旧名は見ない。
+    for (const name of ["kuzila-setup", LEGACY_SKILL]) {
+      const path = join(cwd, location, name, "SKILL.md");
+      let text: string;
+      try {
+        text = await readFile(path, "utf8");
+      } catch {
+        continue;
+      }
+      const range = skillRange(text);
+      if (range && satisfies(version, range) === false)
+        return `警告: skill（${relative(cwd, path)}）の対応するSDKの版は ${range} ですが、実行中のCLIは ${version} です。${INIT_CLI} init で skill を更新してください（初めて init するプロジェクトでは --creator <クリエイターID> も付けます。IDは whoami で確かめられます）。`;
+      break;
     }
-    const range = skillRange(text);
-    if (range && satisfies(version, range) === false)
-      return `警告: skill（${relative(cwd, path)}）の対応するSDKの版は ${range} ですが、実行中のCLIは ${version} です。${INIT_CLI} init で skill を更新してください（初めて init するプロジェクトでは --creator <クリエイターID> も付けます。IDは whoami で確かめられます）。`;
   }
   return undefined;
 }

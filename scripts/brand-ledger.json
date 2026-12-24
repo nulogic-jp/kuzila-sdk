@@ -9,8 +9,7 @@
       "display": 2
     },
     "SECURITY.md": {
-      "legacy": 2,
-      "display": 1
+      "legacy": 2
     },
     "examples/javascript-server/web-handler.mjs": {
       "display": 2
@@ -61,8 +60,11 @@
       "legacy": 1,
       "display": 2
     },
-    "skills/cozeni-setup/SKILL.md": {
+    "scripts/verify-repository.mjs": {
       "legacy": 1
+    },
+    "skills/kuzila-setup/SKILL.md": {
+      "legacy": 3
     },
     "src/cli/invocation.ts": {
       "display": 2
@@ -93,6 +95,18 @@
     },
     "tests/fixtures/README.md": {
       "display": 3
+    },
+    "tests/fixtures/legacy-skill-0.9.0/SKILL.md": {
+      "domain": 1,
+      "display": 45
+    },
+    "tests/fixtures/legacy-skill-0.9.0/references/javascript-server.md": {
+      "domain": 1,
+      "display": 3
+    },
+    "tests/fixtures/legacy-skill-0.9.0/references/nextjs.md": {
+      "domain": 1,
+      "display": 7
     },
     "tests/fixtures/openapi-external.json": {
       "display": 6

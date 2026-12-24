@@ -1,5 +1,5 @@
 import { portalRedirect } from "@nulogic/kuzila-sdk/next";
-import { CREATOR_ID } from "../../lib/cozeni";
+import { CREATOR_ID } from "../../lib/kuzila";
 
 export const dynamic = "force-dynamic";
 

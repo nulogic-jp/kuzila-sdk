@@ -1,4 +1,5 @@
 import {
+  cp,
   lstat,
   mkdir,
   mkdtemp,
@@ -17,7 +18,7 @@ import { createStore } from "../src/cli/store.js";
 const version = JSON.parse(
   await readFile(new URL("../package.json", import.meta.url), "utf8"),
 ).version as string;
-const skillSource = new URL("../skills/cozeni-setup/", import.meta.url);
+const skillSource = new URL("../skills/kuzila-setup/", import.meta.url);
 
 let temporary: string;
 let home: string;
@@ -137,14 +138,14 @@ describe("init", () => {
       project_root: project,
       package_manager: "npm",
       sdk: { version, installed: true },
-      skills: [{ path: ".agents/skills/cozeni-setup", status: "created" }],
+      skills: [{ path: ".agents/skills/kuzila-setup", status: "created" }],
       profile: "production",
       api_origin: "https://api.kuzila.jp",
       app_origin: "https://kuzila.jp",
       expected_creator_id: "cre_abc",
       next_step: "npx kuzila login",
     });
-    expect(await files(join(project, ".agents/skills/cozeni-setup"))).toEqual(
+    expect(await files(join(project, ".agents/skills/kuzila-setup"))).toEqual(
       await files(skillSource.pathname.replace(/\/$/, "")),
     );
     expect(await mode(join(home, "cozeni"))).toBe(0o700);
@@ -285,7 +286,7 @@ describe("init", () => {
       project,
       expect.any(Object),
     );
-    await lstat(join(project, ".agents/skills/cozeni-setup/SKILL.md"));
+    await lstat(join(project, ".agents/skills/kuzila-setup/SKILL.md"));
   });
   it("ワークスペースの上位にあるlockfileでpackage managerを決める", async () => {
     await writeFile(join(project, "bun.lock"), "");
@@ -320,7 +321,7 @@ describe("init", () => {
     expect(t.runCommand).toHaveBeenCalledTimes(1);
     expect(t.parsed().data).toMatchObject({
       sdk: { version, installed: false },
-      skills: [{ path: ".agents/skills/cozeni-setup", status: "unchanged" }],
+      skills: [{ path: ".agents/skills/kuzila-setup", status: "unchanged" }],
     });
   });
   it("installが失敗したら終了コードと短い理由を返し、出力を転記しない", async () => {
@@ -350,10 +351,10 @@ describe("init", () => {
     const t = cli({ env: { CLAUDECODE: "1" } });
     await t.run("init", "--creator", "cre_abc", "--json");
     expect(t.parsed().data.skills).toEqual([
-      { path: ".agents/skills/cozeni-setup", status: "created" },
-      { path: ".claude/skills/cozeni-setup", status: "created" },
+      { path: ".agents/skills/kuzila-setup", status: "created" },
+      { path: ".claude/skills/kuzila-setup", status: "created" },
     ]);
-    const stats = await lstat(join(project, ".claude/skills/cozeni-setup"));
+    const stats = await lstat(join(project, ".claude/skills/kuzila-setup"));
     expect(stats.isSymbolicLink()).toBe(false);
     expect(stats.isDirectory()).toBe(true);
   });
@@ -363,10 +364,10 @@ describe("init", () => {
     await t.run("init", "--creator", "cre_abc", "--json");
     expect(
       t.parsed().data.skills.map((skill: { path: string }) => skill.path),
-    ).toContain(".claude/skills/cozeni-setup");
+    ).toContain(".claude/skills/kuzila-setup");
   });
   it("既存のskillが違えば自分の版で置き換え、余分なファイルも残さない", async () => {
-    const target = join(project, ".agents/skills/cozeni-setup");
+    const target = join(project, ".agents/skills/kuzila-setup");
     await mkdir(join(target, "scripts"), { recursive: true });
     await writeFile(join(target, "SKILL.md"), "古い版");
     await writeFile(join(target, "scripts", "old.mjs"), "");
@@ -381,7 +382,7 @@ describe("init", () => {
     );
     // 置き換えの途中のディレクトリを残さない。
     expect(await readdir(join(project, ".agents/skills"))).toEqual([
-      "cozeni-setup",
+      "kuzila-setup",
     ]);
   });
   it("シンボリックリンクのskillは、リンク先を消さずに実体のコピーへ置き換える", async () => {
@@ -389,11 +390,11 @@ describe("init", () => {
     await mkdir(outside);
     await writeFile(join(outside, "SKILL.md"), "外の skill");
     await mkdir(join(project, ".claude", "skills"), { recursive: true });
-    await symlink(outside, join(project, ".claude/skills/cozeni-setup"));
+    await symlink(outside, join(project, ".claude/skills/kuzila-setup"));
     const t = cli();
     await t.run("init", "--creator", "cre_abc", "--json");
     expect(
-      (await lstat(join(project, ".claude/skills/cozeni-setup"))).isDirectory(),
+      (await lstat(join(project, ".claude/skills/kuzila-setup"))).isDirectory(),
     ).toBe(true);
     expect(await readFile(join(outside, "SKILL.md"), "utf8")).toBe(
       "外の skill",
@@ -702,5 +703,111 @@ describe("init", () => {
       1,
     );
     expect(t.parsed().error.code).toBe("unsafe_path");
+  });
+});
+
+describe("旧名の skill の片付け", () => {
+  const fixture = new URL("./fixtures/legacy-skill-0.9.0/", import.meta.url)
+    .pathname;
+  const oldPath = ".agents/skills/cozeni-setup";
+  const place = async (path = oldPath) => {
+    const target = join(project, path);
+    await cp(fixture, target, { recursive: true });
+    return target;
+  };
+  const init = async (t = cli()) => {
+    const { code } = await t.run("init", "--creator", "cre_abc", "--json");
+    expect(code).toBe(0);
+    return t.parsed().data.legacy_skills;
+  };
+
+  it("公開版のままなら消し、一時フォルダも残さない", async () => {
+    await place();
+    expect(await init()).toEqual([{ path: oldPath, status: "removed" }]);
+    expect(await readdir(join(project, ".agents/skills"))).toEqual([
+      "kuzila-setup",
+    ]);
+  });
+  it("改行がCRLFに変わっただけなら消す", async () => {
+    const target = await place();
+    for (const file of await files(target)) {
+      const path = join(target, file);
+      const text = await readFile(path, "utf8");
+      await writeFile(path, text.replaceAll("\n", "\r\n"));
+    }
+    expect(await init()).toEqual([{ path: oldPath, status: "removed" }]);
+  });
+  it(".claude側の旧skillも片付ける", async () => {
+    await place();
+    await place(".claude/skills/cozeni-setup");
+    expect(await init()).toEqual([
+      { path: oldPath, status: "removed" },
+      { path: ".claude/skills/cozeni-setup", status: "removed" },
+    ]);
+    expect(await readdir(join(project, ".claude/skills"))).toEqual([
+      "kuzila-setup",
+    ]);
+  });
+  it("旧フォルダが無ければ空の配列", async () => {
+    expect(await init()).toEqual([]);
+  });
+  it("1字でも書き換えてあれば残し、human と JSON の両方で知らせる", async () => {
+    const target = await place();
+    const path = join(target, "SKILL.md");
+    const changed = `${await readFile(path, "utf8")}x`;
+    await writeFile(path, changed);
+    expect(await init()).toEqual([
+      { path: oldPath, status: "kept", reason: "modified" },
+    ]);
+    expect(await readFile(path, "utf8")).toBe(changed);
+    const t = cli();
+    const { out, err } = await t.run("init", "--creator", "cre_abc");
+    expect(out + err).toContain(`旧名の手順書 ${oldPath} は`);
+    expect(out + err).toContain("残しました");
+  });
+  it.each([
+    ["ファイル", (target: string) => writeFile(join(target, "memo.md"), "x")],
+    ["空のフォルダ", (target: string) => mkdir(join(target, "empty"))],
+    [
+      "リンク",
+      (target: string) =>
+        symlink(join(target, "SKILL.md"), join(target, "link.md")),
+    ],
+  ])("%sを足してあれば残す", async (_name, add) => {
+    const target = await place();
+    await add(target);
+    const before = (await readdir(target, { recursive: true })).sort();
+    expect(await init()).toEqual([
+      { path: oldPath, status: "kept", reason: "modified" },
+    ]);
+    expect((await readdir(target, { recursive: true })).sort()).toEqual(before);
+  });
+  it("旧フォルダがリンクなら、リンクもリンク先も残す", async () => {
+    const outside = join(temporary, "shared-skill");
+    await cp(fixture, outside, { recursive: true });
+    await mkdir(join(project, ".agents/skills"), { recursive: true });
+    await symlink(outside, join(project, oldPath));
+    expect(await init()).toEqual([
+      { path: oldPath, status: "kept", reason: "symlink" },
+    ]);
+    expect((await lstat(join(project, oldPath))).isSymbolicLink()).toBe(true);
+    expect(await files(outside)).toEqual(await files(fixture.slice(0, -1)));
+  });
+  it("新しいskillの配置に失敗したら、旧skillは消さない", async () => {
+    const target = await place();
+    // install の間に .claude/skills がファイルになり、2つ目の配置で失敗する。
+    const t = cli({
+      env: { CLAUDECODE: "1" },
+      install: async () => {
+        await mkdir(join(project, ".claude"));
+        await writeFile(join(project, ".claude/skills"), "");
+        return { code: 0 };
+      },
+    });
+    expect(
+      (await t.run("init", "--creator", "cre_abc", "--json")).code,
+    ).not.toBe(0);
+    expect(t.parsed().error.code).toBe("unsafe_path");
+    expect(await files(target)).toEqual(await files(fixture.slice(0, -1)));
   });
 });
