@@ -47,7 +47,9 @@ Kuzilaの管理画面（**設定 → 開発者**）の導入プロンプトは�
 | API | `https://api.kuzila.jp` | `https://api-sandbox.kuzila.jp` |
 | 管理画面 | `https://kuzila.jp` | `https://sandbox.kuzila.jp` |
 | 購入リンク | `https://checkout.kuzila.jp` | `https://checkout-sandbox.kuzila.jp` |
-| APIキー | `cozeni_sk_` + 64桁 | `cozeni_sk_sandbox_` + 64桁 |
+| APIキー | `kuzila_sk_` + 64桁 | `kuzila_sk_sandbox_` + 64桁 |
+
+`cozeni_sk_`（サンドボックスは `cozeni_sk_sandbox_`）で始まるキーも、有効期限内で失効していなければ同じように使えます。
 
 - 本番の管理画面の導入プロンプトの `init --creator <本番のクリエイターID>`（`--profile` なし）は、既定のプロファイルを `sandbox` にし、本番のIDを `production` の期待値として保存します。サンドボックスのログインではクリエイターを照合せず、本番に切り替えるときのログインで照合します（別のアカウントなら `creator_mismatch`）。以後のCLIは指定なしでサンドボックスにつながります。ログインもサンドボックスのアカウントで別に行います。
 - サンドボックスの管理画面の導入プロンプト（`init --profile sandbox --creator <サンドボックスのクリエイターID>`）は、サンドボックスのクリエイターIDで照合し、導入の流れを `sandbox-only` として保存します。本番への切り替え（自動・`switch`・案内）は行いません（過去の本番の期待値が残っていても同じです）。
@@ -242,11 +244,11 @@ const withoutImage = await client.products.deleteImage(product.id);
 管理画面の開発者設定でAPIキーを発行します。スコープは `checkouts:write`（購入画面を作る）と `customers:read`（購入者の機能フラグを確かめる）です。CLIのキーや導入用のプリセットには含まれず、CLIはこのキーを発行も保存もしません。
 
 - キーは**サーバーの環境変数 `COZENI_API_KEY` だけ**に置き、ブラウザ・リポジトリ・ログへ出しません。`NEXT_PUBLIC_*` に入れてはいけません。
-- サンドボックスのキー（`cozeni_sk_sandbox_` で始まる）は、**`COZENI_ENVIRONMENT=sandbox` と組**にします。ローカルの `.env`（Next.jsは `.env.local`）に置きます。本番のキーは本番の環境変数に置きます。サンドボックスのキーは本番の接続先では使えません（逆も同じです。上の「サンドボックス」）。
+- サンドボックスのキー（`kuzila_sk_sandbox_` か `cozeni_sk_sandbox_` で始まる）は、**`COZENI_ENVIRONMENT=sandbox` と組**にします。ローカルの `.env`（Next.jsは `.env.local`）に置きます。本番のキーは本番の環境変数に置きます。サンドボックスのキーは本番の接続先では使えません（逆も同じです。上の「サンドボックス」）。
 
 ```sh
 # .env.local（サンドボックス。.gitignore に入れる）
-COZENI_API_KEY=cozeni_sk_sandbox_…
+COZENI_API_KEY=kuzila_sk_sandbox_…
 COZENI_ENVIRONMENT=sandbox
 ```
 

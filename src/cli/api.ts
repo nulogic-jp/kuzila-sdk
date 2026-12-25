@@ -183,10 +183,15 @@ export function boundOrigin(profile: Profile, credential: Credential): string {
   return saved;
 }
 
-/** キーの接頭辞から発行した環境を返す。Kuzilaの形式でなければ undefined（判定はサーバーに任せる）。 */
+/**
+ * キーの接頭辞から発行した環境を返す。Kuzilaの形式でなければ undefined（判定はサーバーに任せる）。
+ * 発行済みの cozeni_sk_ のキーも使い続けられるため、kuzila_sk_ と両方を判定する。
+ */
 export function keyEnvironment(
   apiKey: string,
 ): "production" | "sandbox" | undefined {
+  if (/^kuzila_sk_sandbox_[0-9a-f]{64}$/.test(apiKey)) return "sandbox";
+  if (/^kuzila_sk_[0-9a-f]{64}$/.test(apiKey)) return "production";
   if (/^cozeni_sk_sandbox_[0-9a-f]{64}$/.test(apiKey)) return "sandbox";
   if (/^cozeni_sk_[0-9a-f]{64}$/.test(apiKey)) return "production";
   return undefined;

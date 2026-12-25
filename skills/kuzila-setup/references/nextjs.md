@@ -118,7 +118,7 @@ Next.js 15 の middleware は、リダイレクト先のループバックのホ
 1. **前提を確かめる**：アプリにログインがあり、ログインのメールアドレスの本人確認が済んでいること。どちらかが無ければ組み込まず、理由を利用者に伝えて購入者限定ページにする。
 2. **キーの発行を頼む**：利用者に、管理画面の **設定 → 開発者** で、権限「購入画面を作る」と「購入者の機能フラグを確かめる」の API キーを発行してもらい、サーバーの環境変数 `COZENI_API_KEY` に入れてもらう（手元の開発は `.env.local`、本番は本番の環境変数）。
    - キーの値を読まない・表示しない・コミットしない。`NEXT_PUBLIC_` で始まる環境変数にしない（ブラウザに渡る）。`.env.local` などが `.gitignore` に入っていることを確かめる。
-   - サンドボックスのキー（`cozeni_sk_sandbox_` で始まる）なら、`COZENI_API_KEY` と同じ場所に `COZENI_ENVIRONMENT=sandbox` も入れてもらう。
+   - サンドボックスのキー（`kuzila_sk_sandbox_` か `cozeni_sk_sandbox_` で始まる）なら、`COZENI_API_KEY` と同じ場所に `COZENI_ENVIRONMENT=sandbox` も入れてもらう。
 3. **購入ボタン**：サーバーで `createCheckout` を呼び、返った `url` へ移す。`already_purchased`（409）は購入済みとして扱う。
 
    ```ts

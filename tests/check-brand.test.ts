@@ -94,14 +94,19 @@ describe("findMissingKeepTokens", () => {
       text: '"bin": { "cozeni": "dist/cli/main.js" }',
     },
   };
+  special.cozeni_sk_ = {
+    file: "src/cli/api.ts",
+    text: "/^cozeni_sk_[0-9a-f]{64}$/",
+  };
+  special.cozeni_sk_sandbox_ = {
+    file: "src/cli/api.ts",
+    text: "/^cozeni_sk_sandbox_[0-9a-f]{64}$/",
+  };
   const all = KEEP_TOKENS.map(
     (name) =>
       special[name] ?? {
         file: "src/a.ts",
-        text:
-          name === "cozeni_sk_"
-            ? "/^cozeni_sk_[0-9a-f]{64}$/"
-            : `const x = "${name}";`,
+        text: `const x = "${name}";`,
       },
   );
 
@@ -129,6 +134,19 @@ describe("findMissingKeepTokens", () => {
       ),
     ).toEqual(["cozeni_sk_"]);
   });
+
+  it.each(["cozeni_sk_", "cozeni_sk_sandbox_"])(
+    "%s がキーの判定（src/cli/api.ts）から消えたら、他のコードに残っていても見つける",
+    (name) => {
+      expect(
+        findMissingKeepTokens([
+          ...all.filter((s) => s !== special[name]),
+          { file: "src/a.ts", text: special[name]?.text ?? "" },
+          { file: "src/cli/api.ts", text: `// ${name} のキーも判定する` },
+        ]),
+      ).toEqual([name]);
+    },
+  );
 
   it("README・SKILL（Markdown）やテストに残っていても合格にしない", () => {
     expect(

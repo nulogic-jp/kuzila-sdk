@@ -609,6 +609,119 @@ describe("sandboxプロファイル", () => {
     verification_uri_complete: `${SANDBOX_APP}/device?code=BCDF-GHJK`,
   };
 
+  // APIが今後発行する kuzila_sk_ と、以前に発行した cozeni_sk_ の両方を扱う。
+  const keyCases = ["kuzila", "cozeni"].flatMap((brand) => [
+    {
+      name: `${brand}_sk_`,
+      apiKey: `${brand}_sk_${"c".repeat(64)}`,
+      environment: "production",
+      other: "sandbox",
+    },
+    {
+      name: `${brand}_sk_sandbox_`,
+      apiKey: `${brand}_sk_sandbox_${"c".repeat(64)}`,
+      environment: "sandbox",
+      other: "production",
+    },
+  ]);
+  const deviceCodeFor = (profile: string) =>
+    profile === "sandbox" ? sandboxDeviceCode : deviceCode;
+
+  describe.each(keyCases)("$name のキー", ({ apiKey, environment, other }) => {
+    const mismatch = {
+      code: "environment_mismatch",
+      profile: other,
+      key_environment: environment,
+    };
+
+    it("環境変数のキーは、同じ環境にだけ送る", async () => {
+      const t = cli(() => json({ ...account, environment }), {
+        env: { COZENI_API_KEY: apiKey },
+      });
+      expect((await t.run("whoami", "--profile", other, "--json")).code).toBe(
+        2,
+      );
+      expect(t.parsed().error).toMatchObject(mismatch);
+      expect(t.calls).toHaveLength(0);
+      expect(
+        (await t.run("whoami", "--profile", environment, "--json")).code,
+      ).toBe(0);
+      expect(t.calls[0]?.init.headers).toBeDefined();
+      expect(new Headers(t.calls[0]?.init.headers).get("Authorization")).toBe(
+        `Bearer ${apiKey}`,
+      );
+    });
+
+    it("保存済みのキーは、同じ環境にだけ送る", async () => {
+      const save = (profile: string) =>
+        createStore({ XDG_CONFIG_HOME: home }).saveCredential(profile, {
+          api_origin: profile === "sandbox" ? SANDBOX_API : API,
+          app_origin: profile === "sandbox" ? SANDBOX_APP : APP,
+          api_key: apiKey,
+          key_id: "key_1",
+          creator_id: "crt_1",
+          environment: profile,
+          expires_at: "2026-10-25T00:00:00.000Z",
+        });
+      await save(other);
+      await save(environment);
+      const t = cli(() => json({ ...account, environment }));
+      expect((await t.run("whoami", "--profile", other, "--json")).code).toBe(
+        2,
+      );
+      expect(t.parsed().error).toMatchObject(mismatch);
+      expect(t.calls).toHaveLength(0);
+      expect(
+        (await t.run("whoami", "--profile", environment, "--json")).code,
+      ).toBe(0);
+      expect(new Headers(t.calls[0]?.init.headers).get("Authorization")).toBe(
+        `Bearer ${apiKey}`,
+      );
+    });
+
+    it.each([
+      { profile: environment, saved: true },
+      { profile: other, saved: false },
+    ])(
+      "loginの応答のキーは $profile プロファイルで保存=$saved",
+      async ({ profile, saved }) => {
+        const t = cli(({ path }) => {
+          if (path.endsWith("/cli/device-codes"))
+            return json(deviceCodeFor(profile));
+          // サーバーの environment はプロファイルに合わせ、キーの形だけで判定させる。
+          if (path.endsWith("/cli/tokens"))
+            return json({
+              ...token,
+              api_key: apiKey,
+              environment: profile,
+            });
+          if (path.endsWith("/cli/logout"))
+            return new Response(null, { status: 204 });
+          return json({}, 404);
+        });
+        await t.run("login", "--profile", profile, "--json");
+        const { code } = await t.run(
+          "login",
+          "--complete",
+          "--profile",
+          profile,
+          "--json",
+        );
+        const stored = await createStore({
+          XDG_CONFIG_HOME: home,
+        }).loadCredential(profile);
+        if (saved) {
+          expect(code).toBe(0);
+          expect(stored?.api_key).toBe(apiKey);
+        } else {
+          expect(code).toBe(2);
+          expect(t.parsed().error.code).toBe("environment_mismatch");
+          expect(stored).toBeUndefined();
+        }
+      },
+    );
+  });
+
   it("固定の接続先でログインし、environmentがsandboxなら保存する", async () => {
     const t = cli(({ path }) => {
       if (path === `${SANDBOX_API}/external/v1/cli/device-codes`)

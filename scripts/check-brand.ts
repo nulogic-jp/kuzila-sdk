@@ -58,8 +58,17 @@ export const KEEP_RULES: KeepRule[] = [
   word("cozeni_error"),
   word("cozeni_code"),
   word("cozeni_portal_code"),
-  { name: "cozeni_sk_", pattern: /(?<!\w)cozeni_sk_(?!sandbox_)/ },
-  { name: "cozeni_sk_sandbox_", pattern: /(?<!\w)cozeni_sk_sandbox_/ },
+  // 発行済みのキーを判定する場所で確かめる。コメントやほかのコードに残っていても互換は保てないので、正規表現そのものを探す。
+  {
+    name: "cozeni_sk_",
+    pattern: /\^cozeni_sk_\[/,
+    file: "src/cli/api.ts",
+  },
+  {
+    name: "cozeni_sk_sandbox_",
+    pattern: /\^cozeni_sk_sandbox_\[/,
+    file: "src/cli/api.ts",
+  },
   // 環境変数と公開の型名は、利用者のコードと設定に書かれている。
   word("COZENI_API_KEY"),
   word("COZENI_ENVIRONMENT"),

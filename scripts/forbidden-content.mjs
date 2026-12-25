@@ -59,7 +59,7 @@ export const forbiddenContent = [
   },
   {
     label: "Cozeni API key",
-    pattern: /\bcozeni_(?:sk|pk)_[A-Za-z0-9_-]{16,}\b/gu,
+    pattern: /\b(?:kuzila|cozeni)_(?:sk|pk)_[A-Za-z0-9_-]{16,}\b/gu, // brand-keep: 発行済みの旧キーも検出する
   },
   {
     label: "JWT",
