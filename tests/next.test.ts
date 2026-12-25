@@ -31,7 +31,7 @@ import {
 } from "../src/next.js";
 
 const SITE = "https://creator.example";
-const ENTER = "https://checkout.cozeni.net/enter?product_id=prd_1";
+const ENTER = "https://checkout.kuzila.jp/enter?product_id=prd_1";
 let fetch: ReturnType<typeof vi.fn>;
 function api(respond: (path: string, body: unknown) => Response) {
   fetch = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
@@ -68,7 +68,7 @@ describe("cozeniProxy のハンドオフ", () => {
     );
     expect(fetch).toHaveBeenCalledTimes(1);
     expect(fetch.mock.calls[0]?.[0]).toBe(
-      "https://api.cozeni.net/external/v1/customer/handoff/exchange",
+      "https://api.kuzila.jp/external/v1/customer/handoff/exchange",
     );
     expect(response?.status).toBe(303);
     expect(response?.headers.get("location")).toBe(`${SITE}/members?x=1&y=2`);
@@ -231,7 +231,7 @@ describe("requireEntitlement(productId)", () => {
     api(() => json({ entitled: true }));
     await expect(requireEntitlement("prd_1")).resolves.toBeUndefined();
     expect(fetch.mock.calls[0]?.[0]).toBe(
-      "https://api.cozeni.net/external/v1/customer/entitlements/check",
+      "https://api.kuzila.jp/external/v1/customer/entitlements/check",
     );
     expect(fetch.mock.calls[0]?.[1]?.body).toBe(
       JSON.stringify({ product_id: "prd_1" }),
@@ -296,7 +296,7 @@ describe("requireEntitlement(productId)", () => {
 describe("portalRedirect(creatorId)", () => {
   const CREATOR = "cre_0123456789abcdef0123456789abcdef";
   const CODE = "b2".repeat(32);
-  const PORTAL = `https://checkout.cozeni.net/portal/${CREATOR}`;
+  const PORTAL = `https://checkout.kuzila.jp/portal/${CREATOR}`;
   const error = (code: string, status: number) =>
     json({ error: { code, message: "x", request_id: "req_1" } }, status);
   const privateHeaders = (response: Response) => {
@@ -317,7 +317,7 @@ describe("portalRedirect(creatorId)", () => {
     );
     privateHeaders(response);
     expect(fetch.mock.calls[0]?.[0]).toBe(
-      "https://api.cozeni.net/external/v1/customer/portal-link",
+      "https://api.kuzila.jp/external/v1/customer/portal-link",
     );
     const init = fetch.mock.calls[0]?.[1] as RequestInit;
     expect(init.method).toBe("POST");
@@ -335,12 +335,12 @@ describe("portalRedirect(creatorId)", () => {
   it("サンドボックスでは購入者面のオリジンもサンドボックスのものだけを受け付ける", async () => {
     vi.stubEnv("COZENI_ENVIRONMENT", "sandbox");
     state.cookies.set("cozeni_customer", "a.b.c");
-    const sandboxPortal = `https://checkout-sandbox.cozeni.net/portal/${CREATOR}`;
+    const sandboxPortal = `https://checkout-sandbox.kuzila.jp/portal/${CREATOR}`;
     api(() => json({ url: `${sandboxPortal}?cozeni_portal_code=${CODE}` }));
     const response = await portalRedirect(CREATOR);
     expect(response.status).toBe(302);
     expect(fetch.mock.calls[0]?.[0]).toBe(
-      "https://api-sandbox.cozeni.net/external/v1/customer/portal-link",
+      "https://api-sandbox.kuzila.jp/external/v1/customer/portal-link",
     );
     api(() => json({ url: `${PORTAL}?cozeni_portal_code=${CODE}` }));
     expect((await portalRedirect(CREATOR)).status).toBe(503);
@@ -361,7 +361,7 @@ describe("portalRedirect(creatorId)", () => {
     );
     vi.stubEnv("COZENI_ENVIRONMENT", "sandbox");
     expect((await portalRedirect(CREATOR)).headers.get("location")).toBe(
-      `https://checkout-sandbox.cozeni.net/portal/${CREATOR}`,
+      `https://checkout-sandbox.kuzila.jp/portal/${CREATOR}`,
     );
   });
   it("COZENI_API_ORIGINで独自の接続先を使うときは購入者面が分からないので、401で返しリダイレクトしない", async () => {
@@ -391,7 +391,7 @@ describe("portalRedirect(creatorId)", () => {
       "別の販売者のポータル",
       () =>
         json({
-          url: `https://checkout.cozeni.net/portal/cre_other?cozeni_portal_code=${CODE}`,
+          url: `https://checkout.kuzila.jp/portal/cre_other?cozeni_portal_code=${CODE}`,
         }),
     ],
   ])("%sでは503を返し、再入場へ変換しない", async (_label, respond) => {
@@ -408,14 +408,14 @@ describe("portalRedirect(creatorId)", () => {
     state.cookies.set("cozeni_customer", "a.b.c");
     api(() =>
       json({
-        url: `https://checkout.cozeni.net/portal/cre_other?cozeni_portal_code=${CODE}`,
+        url: `https://checkout.kuzila.jp/portal/cre_other?cozeni_portal_code=${CODE}`,
       }),
     );
     expect((await portalRedirect(CREATOR)).status).toBe(503);
     // 引数は固定文の1つだけ（URL・コード・IDの値を足していない）。
     expect(err.mock.calls).toEqual([
       [
-        "[cozeni] 購入者ポータルへのリンクの応答を確認できませんでした。portalRedirect() に渡したクリエイターIDと、接続先の環境（COZENI_ENVIRONMENT）が合っているかを確認してください。",
+        "[kuzila] 購入者ポータルへのリンクの応答を確認できませんでした。portalRedirect() に渡したクリエイターIDと、接続先の環境（COZENI_ENVIRONMENT）が合っているかを確認してください。",
       ],
     ]);
   });
@@ -464,7 +464,7 @@ describe("entitlement(productId)", () => {
 });
 
 describe("COZENI_ENVIRONMENT", () => {
-  const SANDBOX = "https://api-sandbox.cozeni.net";
+  const SANDBOX = "https://api-sandbox.kuzila.jp";
   it("sandboxならサンドボックスのAPIへ問い合わせる", async () => {
     vi.stubEnv("COZENI_ENVIRONMENT", "sandbox");
     api(() => json({ token: "buyer.jwt.token" }));
@@ -483,7 +483,7 @@ describe("COZENI_ENVIRONMENT", () => {
     api(() => json({ entitled: true }));
     await entitlement("prd_1");
     expect(String(fetch.mock.calls[0]?.[0])).toMatch(
-      /^https:\/\/api\.cozeni\.net\//,
+      /^https:\/\/api\.kuzila\.jp\//,
     );
   });
   it("不明な値なら問い合わせず、unavailableと503にして理由をログに出す", async () => {
@@ -507,7 +507,7 @@ describe("COZENI_ENVIRONMENT", () => {
   });
   it("COZENI_API_ORIGINが別の環境を指していれば問い合わせない", async () => {
     vi.stubEnv("COZENI_ENVIRONMENT", "sandbox");
-    vi.stubEnv("COZENI_API_ORIGIN", "https://api.cozeni.net");
+    vi.stubEnv("COZENI_API_ORIGIN", "https://api.kuzila.jp");
     vi.spyOn(console, "error").mockImplementation(() => {});
     api(() => json({ entitled: true }));
     expect(await entitlement("prd_1")).toEqual({
@@ -533,7 +533,7 @@ describe("COZENI_ENVIRONMENT", () => {
     await next.entitlement("prd_1");
     expect(info).toHaveBeenCalledTimes(1);
     expect(info).toHaveBeenCalledWith(
-      `[cozeni] 接続先: サンドボックス（${SANDBOX}）`,
+      `[kuzila] 接続先: サンドボックス（${SANDBOX}）`,
     );
   });
   it("本番ビルドでは接続先をログに出さない", async () => {
@@ -552,9 +552,9 @@ describe("機能フラグの3関数（COZENI_API_KEYを環境変数から読む�
   const PUBLIC_KEY = `cozeni_sk_${"a".repeat(64)}`;
   const EMAIL = "hanako@example.com";
   const MISSING =
-    "[cozeni] COZENI_API_KEY が設定されていません。管理画面の開発者設定で発行したキーを、サーバーの環境変数に設定してください。";
+    "[kuzila] COZENI_API_KEY が設定されていません。管理画面の開発者設定で発行したキーを、サーバーの環境変数に設定してください。";
   const BROWSER_KEY =
-    "[cozeni] NEXT_PUBLIC_COZENI_API_KEY はブラウザに渡ります。キーを消して失効させ、COZENI_API_KEY（NEXT_PUBLIC_ を付けない）に設定し直してください。";
+    "[kuzila] NEXT_PUBLIC_COZENI_API_KEY はブラウザに渡ります。キーを消して失効させ、COZENI_API_KEY（NEXT_PUBLIC_ を付けない）に設定し直してください。";
   const state = {
     customer_id: "cus_1",
     feature_flags: [
@@ -588,7 +588,7 @@ describe("機能フラグの3関数（COZENI_API_KEYを環境変数から読む�
       ],
     });
     expect(fetch.mock.calls[0]?.[0]).toBe(
-      "https://api-sandbox.cozeni.net/external/v1/customers/state",
+      "https://api-sandbox.kuzila.jp/external/v1/customers/state",
     );
     const init = fetch.mock.calls[0]?.[1] as RequestInit;
     expect(new Headers(init.headers).get("Authorization")).toBe(
@@ -599,7 +599,7 @@ describe("機能フラグの3関数（COZENI_API_KEYを環境変数から読む�
     api(() => json(state));
     await getCustomerState({ email: EMAIL });
     expect(fetch.mock.calls[0]?.[0]).toBe(
-      "https://api.cozeni.net/external/v1/customers/state",
+      "https://api.kuzila.jp/external/v1/customers/state",
     );
   });
   it("hasFeatureFlagは持っている商品ならgrantedとmetadataを返し、無ければ空で返す", async () => {
@@ -628,7 +628,7 @@ describe("機能フラグの3関数（COZENI_API_KEYを環境変数から読む�
   );
   it("createCheckoutは購入画面を作り、camelCaseで返す", async () => {
     vi.stubEnv("COZENI_ENVIRONMENT", "sandbox");
-    const url = "https://checkout-sandbox.cozeni.net/checkout/a?checkout=chk_1";
+    const url = "https://checkout-sandbox.kuzila.jp/checkout/a?checkout=chk_1";
     api(() =>
       json(
         { checkout_id: "chk_1", url, expires_at: "2026-10-26T03:30:00.000Z" },
@@ -641,7 +641,7 @@ describe("機能フラグの3関数（COZENI_API_KEYを環境変数から読む�
       expiresAt: "2026-10-26T03:30:00.000Z",
     });
     expect(fetch.mock.calls[0]?.[0]).toBe(
-      "https://api-sandbox.cozeni.net/external/v1/checkout/sessions",
+      "https://api-sandbox.kuzila.jp/external/v1/checkout/sessions",
     );
   });
   it("COZENI_API_KEYが無ければinvalid_inputを投げ、通信せず、固定文を1回だけログに出す", async () => {

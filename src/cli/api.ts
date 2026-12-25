@@ -1,9 +1,10 @@
-// プロファイル（= 接続するCozeniの環境）の解決と、キーを発行時のオリジンに結ぶ処理、
+// プロファイル（= 接続するKuzilaの環境）の解決と、キーを発行時のオリジンに結ぶ処理、
 // SDKのエラーを利用者向けの案内へ変換する処理。
 import { createManagementClient } from "../index.js";
 import {
   CHECKOUT_ORIGINS,
   CozeniError,
+  canonicalOrigin,
   origin,
   type Send,
   transport,
@@ -18,10 +19,10 @@ import {
 } from "./store.js";
 
 export { CLI, INIT_CLI };
-export const PRODUCTION_API_ORIGIN = "https://api.cozeni.net";
-export const PRODUCTION_APP_ORIGIN = "https://cozeni.net";
-export const SANDBOX_API_ORIGIN = "https://api-sandbox.cozeni.net";
-export const SANDBOX_APP_ORIGIN = "https://sandbox.cozeni.net";
+export const PRODUCTION_API_ORIGIN = "https://api.kuzila.jp";
+export const PRODUCTION_APP_ORIGIN = "https://kuzila.jp";
+export const SANDBOX_API_ORIGIN = "https://api-sandbox.kuzila.jp";
+export const SANDBOX_APP_ORIGIN = "https://sandbox.kuzila.jp";
 // 購入者面（checkout・enter・portal）。管理画面とは別のサブドメインに置かれる。
 // 値はSDK本体（購入者ポータルのURLの照合）と共有する。
 export const PRODUCTION_CHECKOUT_ORIGIN = CHECKOUT_ORIGINS.production;
@@ -125,14 +126,23 @@ export function resolveProfile(
       ? { expectedCreatorId: saved.expected_creator_id }
       : {}),
   };
-  const api = options["api-origin"] ?? env.COZENI_API_ORIGIN;
-  const app = options["app-origin"];
+  // 旧ドメインの値（古い COZENI_API_ORIGIN など）は新ドメインとして扱う。
+  const rawApi = options["api-origin"] ?? env.COZENI_API_ORIGIN;
+  const rawApp = options["app-origin"];
+  const api =
+    rawApi === undefined
+      ? undefined
+      : canonicalOrigin(normalized(rawApi, "--api-origin / COZENI_API_ORIGIN"));
+  const app =
+    rawApp === undefined
+      ? undefined
+      : canonicalOrigin(normalized(rawApp, "--app-origin"));
   const fixed = fixedProfile(name);
   if (fixed) {
     // 固定プロファイルの接続先は変えられない。同じ値の指定だけは受け付ける。
     if (
-      (api !== undefined && normalized(api, "接続先") !== fixed.apiOrigin) ||
-      (app !== undefined && normalized(app, "--app-origin") !== fixed.appOrigin)
+      (api !== undefined && api !== fixed.apiOrigin) ||
+      (app !== undefined && app !== fixed.appOrigin)
     )
       throw new CliError(
         "invalid_input",
@@ -151,12 +161,8 @@ export function resolveProfile(
   return {
     ...common,
     fixed: false,
-    apiOrigin:
-      api === undefined
-        ? saved?.api_origin
-        : normalized(api, "--api-origin / COZENI_API_ORIGIN"),
-    appOrigin:
-      app === undefined ? saved?.app_origin : normalized(app, "--app-origin"),
+    apiOrigin: api ?? saved?.api_origin,
+    appOrigin: app ?? saved?.app_origin,
   };
 }
 
@@ -177,7 +183,7 @@ export function boundOrigin(profile: Profile, credential: Credential): string {
   return saved;
 }
 
-/** キーの接頭辞から発行した環境を返す。Cozeniの形式でなければ undefined（判定はサーバーに任せる）。 */
+/** キーの接頭辞から発行した環境を返す。Kuzilaの形式でなければ undefined（判定はサーバーに任せる）。 */
 export function keyEnvironment(
   apiKey: string,
 ): "production" | "sandbox" | undefined {
@@ -253,7 +259,7 @@ export async function session(
     apiKey = envKey;
   } else {
     if (!saved)
-      throw new CliError("login_required", "Cozeni にログインしていません。", {
+      throw new CliError("login_required", "Kuzila にログインしていません。", {
         hint: `${CLI} login${profileSuffix(profile)} を実行してください。`,
       });
     apiOrigin = boundOrigin(profile, saved);
@@ -305,7 +311,7 @@ export function creatorMismatch(
   const hint =
     source === "env"
       ? "環境変数 COZENI_API_KEY を外すか、正しいアカウントのキーに替えてから、同じコマンドを再実行してください。"
-      : `ブラウザで Cozeni の正しいアカウント（${expected}）にログインし直してから、${login} からやり直してください。`;
+      : `ブラウザで Kuzila の正しいアカウント（${expected}）にログインし直してから、${login} からやり直してください。`;
   return new CliError("creator_mismatch", text, {
     hint,
     details: { expected_creator_id: expected, actual_creator_id: actual },
@@ -412,7 +418,7 @@ export function convert(
     case "terms_consent_required":
       return new CliError(
         "terms_consent_required",
-        "Cozeni の利用規約が改定され、同意が必要です。",
+        "Kuzila の利用規約が改定され、同意が必要です。",
         {
           hint: `${context.appOrigin ?? PRODUCTION_APP_ORIGIN} にログインし、改定された利用規約に同意してから、同じコマンドを再実行してください。`,
           details,
@@ -478,19 +484,19 @@ export function convert(
       );
     }
     case "unavailable":
-      return new CliError("unavailable", "Cozeni が一時的に利用できません。", {
+      return new CliError("unavailable", "Kuzila が一時的に利用できません。", {
         hint: "しばらく待ってから同じコマンドを再実行してください。",
         details,
       });
     case "internal":
-      return new CliError("internal", "Cozeni 側でエラーが起きました。", {
+      return new CliError("internal", "Kuzila 側でエラーが起きました。", {
         hint: "しばらく待ってから同じコマンドを再実行してください。",
         details,
       });
     default:
       return new CliError(
         "invalid_response",
-        "Cozeni から想定外の応答がありました。",
+        "Kuzila から想定外の応答がありました。",
         {
           details,
         },

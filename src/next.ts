@@ -1,4 +1,4 @@
-// Next.js App Router専用のサブパスexport（@nulogic/cozeni-sdk/next）。Next.js 15・16に対応する。
+// Next.js App Router専用のサブパスexport（@nulogic/kuzila-sdk/next）。Next.js 15・16に対応する。
 // ハンドオフ（cozeni_codeの交換とコード除去）をproxy / middlewareで、購入者の認可と
 // enter_urlへの自動リダイレクト、無限リダイレクトの停止条件をpageの入口で、
 // 購入者ポータルへの送り出しをRoute Handlerで行う。
@@ -47,7 +47,7 @@ export interface NextEntitlementOptions
 }
 
 /**
- * cookies()から`cozeni_customer`だけを取り出し、購入者の権利をCozeniへ問い合わせる。
+ * cookies()から`cozeni_customer`だけを取り出し、購入者の権利をKuzilaへ問い合わせる。
  * Cookie無しでも呼び出せる（未認証がこのAPIの主要な入口のため）。
  * 想定外の例外（設定不備・通信障害）は内部で吸収し、unavailableとして返す。
  */
@@ -110,7 +110,7 @@ function apiOrigin(): string | undefined {
     });
   } catch {
     console.error(
-      "[cozeni] COZENI_ENVIRONMENT（production か sandbox）と COZENI_API_ORIGIN を確認してください。両方を設定する場合は、オリジンをその環境のものに合わせます。",
+      "[kuzila] COZENI_ENVIRONMENT（production か sandbox）と COZENI_API_ORIGIN を確認してください。両方を設定する場合は、オリジンをその環境のものに合わせます。",
     );
     return undefined;
   }
@@ -123,7 +123,7 @@ function apiOrigin(): string | undefined {
         : result === API_ORIGINS.production
           ? "本番"
           : "開発用の接続先";
-    console.info(`[cozeni] 接続先: ${name}（${result}）`);
+    console.info(`[kuzila] 接続先: ${name}（${result}）`);
   }
   return result;
 }
@@ -229,7 +229,7 @@ export async function handleCozeniHandoff(
     target.search = search.size > 0 ? `?${search}` : "";
   } catch {
     // 戻り先を安全に決められないので、コードを交換しない（ログに値を残さない）。
-    console.error("[cozeni] COZENI_SITE_ORIGIN を確認してください。");
+    console.error("[kuzila] COZENI_SITE_ORIGIN を確認してください。");
     return misconfigured();
   }
   const api = options.apiOrigin ?? apiOrigin();
@@ -265,7 +265,7 @@ export async function handleCozeniHandoff(
  * Next.js 16の `proxy.ts`（15以前は `middleware.ts`）からそのまま export する。
  *
  * ```ts
- * export { cozeniProxy as proxy } from "@nulogic/cozeni-sdk/next";
+ * export { cozeniProxy as proxy } from "@nulogic/kuzila-sdk/next";
  * ```
  *
  * `cozeni_code` 付きのGETは `handleCozeniHandoff()` で処理し、印が付いた次のリクエストは
@@ -401,10 +401,10 @@ export function denialResponse(
 }
 
 const PORTAL_INVALID_RESPONSE =
-  "[cozeni] 購入者ポータルへのリンクの応答を確認できませんでした。portalRedirect() に渡したクリエイターIDと、接続先の環境（COZENI_ENVIRONMENT）が合っているかを確認してください。";
+  "[kuzila] 購入者ポータルへのリンクの応答を確認できませんでした。portalRedirect() に渡したクリエイターIDと、接続先の環境（COZENI_ENVIRONMENT）が合っているかを確認してください。";
 
 /**
- * 購入者ポータル（Cozeniの `/portal/{creatorId}`）へ送るRoute Handler用。
+ * 購入者ポータル（Kuzilaの `/portal/{creatorId}`）へ送るRoute Handler用。
  * 「購入した商品」などのボタンの遷移先（例: `app/portal/route.ts` の `GET`）で呼び、
  * 返したResponseをそのまま返す。押されたときにリンクを発行して302で送る。
  *
@@ -418,7 +418,7 @@ const PORTAL_INVALID_RESPONSE =
  *   `<a href>` に埋め込まないこと（60秒で切れる）。ボタンは `<Link>` ではなく `<a>` にする
  *   （`<Link>` のprefetchで、押す前に発行されないように）
  * - 購入者がこのサイトで入場していない（Cookieが無い・期限切れなど）ときは、
- *   コード無しのその販売者のポータルへ302で送る。Cozeniのポータルは、Cozeni側の
+ *   コード無しのその販売者のポータルへ302で送る。Kuzilaのポータルは、Kuzila側の
  *   セッションがあれば一覧を出し、無ければ確認コードでの入場へ進める。
  *   接続先を `COZENI_API_ORIGIN` で独自に指定しているときは購入者面のオリジンが
  *   分からないため、リダイレクトせず401を返す
@@ -427,7 +427,7 @@ const PORTAL_INVALID_RESPONSE =
  * - 遷移先はAPIの応答と引数の `creatorId` だけで決め、リクエストのクエリからは受け取らない
  * - URLとコードはログに出さない
  *
- * `creatorId` はクリエイターID（`npx cozeni whoami --json` の `data.creator_id`。秘密ではない）。
+ * `creatorId` はクリエイターID（`npx kuzila whoami --json` の `data.creator_id`。秘密ではない）。
  * サンドボックスと本番で値が違う。
  */
 export async function portalRedirect(
@@ -459,7 +459,7 @@ export async function portalRedirect(
     const code = error instanceof CozeniError ? error.code : undefined;
     if (code === "invalid_input") {
       console.error(
-        "[cozeni] portalRedirect() に渡したクリエイターID（cre_…）を確認してください。",
+        "[kuzila] portalRedirect() に渡したクリエイターID（cre_…）を確認してください。",
       );
       return misconfigured();
     }
@@ -489,9 +489,9 @@ export async function portalRedirect(
 }
 
 const API_KEY_MISSING =
-  "[cozeni] COZENI_API_KEY が設定されていません。管理画面の開発者設定で発行したキーを、サーバーの環境変数に設定してください。";
+  "[kuzila] COZENI_API_KEY が設定されていません。管理画面の開発者設定で発行したキーを、サーバーの環境変数に設定してください。";
 const API_KEY_EXPOSED =
-  "[cozeni] NEXT_PUBLIC_COZENI_API_KEY はブラウザに渡ります。キーを消して失効させ、COZENI_API_KEY（NEXT_PUBLIC_ を付けない）に設定し直してください。";
+  "[kuzila] NEXT_PUBLIC_COZENI_API_KEY はブラウザに渡ります。キーを消して失効させ、COZENI_API_KEY（NEXT_PUBLIC_ を付けない）に設定し直してください。";
 
 /**
  * 環境変数のAPIキーと接続先から、管理クライアントを作る。

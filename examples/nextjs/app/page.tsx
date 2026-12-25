@@ -1,4 +1,4 @@
-import { CHECKOUT_URL } from "../lib/cozeni";
+import { CHECKOUT_URL } from "../lib/kuzila";
 
 export default function Home() {
   return (

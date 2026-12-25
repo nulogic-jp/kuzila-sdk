@@ -1,0 +1,10 @@
+{
+  "name": "kuzila",
+  "version": "0.0.1",
+  "description": "Placeholder for Kuzila by Nulogic. Use @nulogic/kuzila-sdk.",
+  "license": "MIT",
+  "author": "Nulogic",
+  "repository": { "type": "git", "url": "git+https://github.com/nulogic-jp/kuzila-sdk.git" },
+  "bin": { "kuzila": "bin/kuzila.js" },
+  "files": ["bin", "README.md"]
+}

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import {
+  cp,
   lstat,
   mkdir,
   mkdtemp,
@@ -35,15 +36,15 @@ const requiredFiles = [
   "dist/cli/run.js",
   "README.md",
   "LICENSE",
-  "skills/cozeni-setup/SKILL.md",
-  "skills/cozeni-setup/references/javascript-server.md",
-  "skills/cozeni-setup/references/nextjs.md",
+  "skills/kuzila-setup/SKILL.md",
+  "skills/kuzila-setup/references/javascript-server.md",
+  "skills/kuzila-setup/references/nextjs.md",
   "examples/nextjs/app/page.tsx",
   "examples/nextjs/app/members/page.tsx",
   "examples/nextjs/app/members/actions.ts",
   "examples/nextjs/app/api/protected/route.ts",
   "examples/nextjs/app/portal/route.ts",
-  "examples/nextjs/lib/cozeni.ts",
+  "examples/nextjs/lib/kuzila.ts",
   "examples/nextjs/lib/content.ts",
   "examples/nextjs/proxy.ts",
   "examples/nextjs/next.config.ts",
@@ -188,6 +189,8 @@ try {
   const manifest = JSON.parse(
     await readFile(join(temporary, "package", "package.json"), "utf8"),
   );
+  assert.equal(manifest.bin?.kuzila, "dist/cli/main.js");
+  // 旧名のコマンドも残す。導入済みサイトの skill や手順が `npx cozeni` を呼ぶため。brand-keep: 旧名のコマンドを残す理由
   assert.equal(manifest.bin?.cozeni, "dist/cli/main.js");
   const cli = join(temporary, "package", "dist/cli/main.js");
   assert.ok(
@@ -225,19 +228,19 @@ try {
   // init は配布物の中の skill を見つけてコピーできる。同じ版を入れ済みの
   // プロジェクトにして、package manager を起動させない（通信しない）。
   const site = join(temporary, "site");
-  const installed = join(site, "node_modules", "@nulogic", "cozeni-sdk");
+  const installed = join(site, "node_modules", "@nulogic", "kuzila-sdk");
   await mkdir(join(site, ".git"), { recursive: true });
   await mkdir(installed, { recursive: true });
   await writeFile(
     join(site, "package.json"),
     JSON.stringify({
       name: "site",
-      dependencies: { "@nulogic/cozeni-sdk": packed.version },
+      dependencies: { "@nulogic/kuzila-sdk": packed.version },
     }),
   );
   await writeFile(
     join(installed, "package.json"),
-    JSON.stringify({ name: "@nulogic/cozeni-sdk", version: packed.version }),
+    JSON.stringify({ name: "@nulogic/kuzila-sdk", version: packed.version }),
   );
   const initialized = JSON.parse(
     execFileSync(
@@ -249,12 +252,30 @@ try {
   assert.equal(initialized.ok, true);
   assert.equal(initialized.data.sdk.installed, false);
   assert.equal(
-    await readFile(join(site, ".agents/skills/cozeni-setup/SKILL.md"), "utf8"),
+    await readFile(join(site, ".agents/skills/kuzila-setup/SKILL.md"), "utf8"),
     await readFile(
-      join(temporary, "package", "skills/cozeni-setup/SKILL.md"),
+      join(temporary, "package", "skills/kuzila-setup/SKILL.md"),
       "utf8",
     ),
   );
+
+  // 公開済みの版の旧名の skill が残るサイトで init すると、旧が消えて新が残る。
+  const legacy = join(site, ".agents/skills/cozeni-setup");
+  await cp(join(root, "tests/fixtures/legacy-skill-0.9.0"), legacy, {
+    recursive: true,
+  });
+  const migrated = JSON.parse(
+    execFileSync(
+      process.execPath,
+      [cli, "init", "--creator", "cre_example", "--json"],
+      { cwd: site, env: cliEnvironment, encoding: "utf8" },
+    ),
+  );
+  assert.deepEqual(migrated.data.legacy_skills, [
+    { path: ".agents/skills/cozeni-setup", status: "removed" },
+  ]);
+  await assert.rejects(lstat(legacy), { code: "ENOENT" });
+  await lstat(join(site, ".agents/skills/kuzila-setup/SKILL.md"));
 
   console.log(
     `配布検証成功: ${packed.name}@${packed.version} / ${files.length}ファイル / SDK・CLI・skill・examples / 内部情報・秘密なし`,

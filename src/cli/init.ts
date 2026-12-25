@@ -10,19 +10,20 @@ import {
   mkdir,
   readdir,
   readFile,
-  realpath,
   rename,
   rm,
   unlink,
 } from "node:fs/promises";
-import { dirname, isAbsolute, join, relative } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { CLI, profileLabel, resolveProfile } from "./api.js";
 import type { Output } from "./commands.js";
 import { CliError } from "./errors.js";
+import { cleanLegacySkills, type LegacySkill } from "./legacy-skill.js";
+import { checkInsideRoot, checkTarget } from "./skill-path.js";
 import { CREATOR_ID, type Store } from "./store.js";
 
-export const PACKAGE_NAME = "@nulogic/cozeni-sdk";
+export const PACKAGE_NAME = "@nulogic/kuzila-sdk";
 
 /** 子プロセスの実行。出力は受け取らない（トークン等を転記しないため）。 */
 export type RunCommand = (
@@ -62,7 +63,7 @@ const installArgs: Record<PackageManager, string[]> = {
 };
 
 const skillSource = fileURLToPath(
-  new URL("../../skills/cozeni-setup/", import.meta.url),
+  new URL("../../skills/kuzila-setup/", import.meta.url),
 );
 
 async function exists(path: string): Promise<boolean> {
@@ -183,7 +184,7 @@ async function alreadyInstalled(
 }
 
 /**
- * package manager に渡す環境。Cozeni の変数（COZENI_API_KEY など）は、lifecycle script を
+ * package manager に渡す環境。Kuzila の変数（COZENI_API_KEY など）は、lifecycle script を
  * 含む子プロセスへ漏らさないよう外す。npm のトークン等は利用者の設定なので残す。
  */
 export function childEnvironment(
@@ -266,47 +267,6 @@ function sameTree(a: Map<string, Buffer>, b: Map<string, Buffer>): boolean {
 
 type SkillStatus = "created" | "updated" | "unchanged";
 
-function unsafePath(path: string, reason: string): CliError {
-  return new CliError(
-    "unsafe_path",
-    `skill の置き場所 ${path} が安全ではないため、書き込みを中止しました（${reason}）。`,
-    {
-      hint: `${path} を確認し、シンボリックリンクなら通常のディレクトリに置き換えてから、同じコマンドを再実行してください。`,
-    },
-  );
-}
-
-/**
- * 配置先までの途中のディレクトリ（.agents・.agents/skills など）がシンボリックリンクや
- * ディレクトリ以外でないこと、実体がプロジェクトのルートの中にあることを確かめる。
- * 配置先そのもの（cozeni-setup）は置き換えの対象なので、ここでは見ない。
- */
-async function checkTarget(root: string, path: string): Promise<void> {
-  const parts = path.split("/").slice(0, -1);
-  for (let index = 1; index <= parts.length; index++) {
-    const partial = parts.slice(0, index).join("/");
-    let stats: Awaited<ReturnType<typeof lstat>>;
-    try {
-      stats = await lstat(join(root, ...parts.slice(0, index)));
-    } catch {
-      return; // ここから先はまだ無い（作る）。
-    }
-    if (stats.isSymbolicLink())
-      throw unsafePath(partial, "シンボリックリンクです");
-    if (!stats.isDirectory())
-      throw unsafePath(partial, "ディレクトリではありません");
-  }
-}
-async function checkInsideRoot(root: string, directory: string, path: string) {
-  const [realRoot, realDirectory] = await Promise.all([
-    realpath(root),
-    realpath(directory),
-  ]);
-  const inside = relative(realRoot, realDirectory);
-  if (inside.startsWith("..") || isAbsolute(inside))
-    throw unsafePath(path, "プロジェクトの外にあります");
-}
-
 /** 一時ディレクトリに書いてから差し替える。途中で失敗しても、既存の skill を壊さない。 */
 async function placeSkill(
   source: Map<string, Buffer>,
@@ -323,8 +283,8 @@ async function placeSkill(
   await checkTarget(root, path);
   await checkInsideRoot(root, parent, path);
   const id = randomUUID();
-  const temporary = join(parent, `.cozeni-setup-${id}.tmp`);
-  const backup = join(parent, `.cozeni-setup-${id}.old`);
+  const temporary = join(parent, `.kuzila-setup-${id}.tmp`);
+  const backup = join(parent, `.kuzila-setup-${id}.old`);
   try {
     for (const path of source.keys()) {
       const destination = join(temporary, ...path.split("/"));
@@ -357,9 +317,9 @@ async function skillTargets(
   context: InitContext,
   root: string,
 ): Promise<string[]> {
-  const targets = [".agents/skills/cozeni-setup"];
+  const targets = [".agents/skills/kuzila-setup"];
   if (context.env.CLAUDECODE || (await exists(join(root, ".claude"))))
-    targets.push(".claude/skills/cozeni-setup");
+    targets.push(".claude/skills/kuzila-setup");
   // install などで何かを変える前に、置き場所の安全を確かめる。
   for (const path of targets) await checkTarget(root, path);
   return targets;
@@ -376,6 +336,18 @@ async function copySkills(
   for (const path of targets)
     results.push({ path, status: await placeSkill(source, root, path) });
   return results;
+}
+
+const keptReasons: Record<NonNullable<LegacySkill["reason"]>, string> = {
+  modified: "内容の変更",
+  symlink: "シンボリックリンク",
+  unreadable: "読み取り不可",
+  remove_failed: "削除の失敗",
+};
+
+function legacyLine({ path, status, reason }: LegacySkill): string {
+  if (status === "removed") return `- 旧名の手順書を片付けました: ${path}`;
+  return `- 旧名の手順書 ${path} は${keptReasons[reason ?? "modified"]}のため残しました。必要な内容を AGENTS.md などへ移してから、フォルダごと消してください（残すと、AI が古い手順を読むことがあります）。`;
 }
 
 export async function init(
@@ -421,7 +393,7 @@ export async function init(
   if (!creator || !CREATOR_ID.test(creator))
     throw new CliError(
       "invalid_input",
-      "--creator には、Cozeni の管理画面に表示されるクリエイターID（cre_ で始まる）を指定してください。",
+      "--creator には、Kuzila の管理画面に表示されるクリエイターID（cre_ で始まる）を指定してください。",
     );
 
   const root = await findRoot(context.cwd);
@@ -435,6 +407,8 @@ export async function init(
   ));
   if (installed) await install(context, root, manager);
   const skills = await copySkills(root, targets);
+  // 旧名の skill は、新しい skill を置けたあとで片付ける。
+  const legacySkills = await cleanLegacySkills(root, targets);
 
   config.default_profile = name;
   // 導入の流れは、どの導入プロンプトから来たかを表す。--profile を省略した再実行では変えない。
@@ -456,16 +430,17 @@ export async function init(
   // init したプロファイルが既定になるため、以後の案内に --profile は要らない。
   const nextStep = `${CLI} login`;
   const human = [
-    "Cozeni の準備ができました。",
+    "Kuzila の準備ができました。",
     installed
       ? `- 販売に使う部品（${PACKAGE_NAME} ${context.version}）をこのサイトに追加しました。`
       : `- 販売に使う部品（${PACKAGE_NAME} ${context.version}）は追加済みです。`,
     `- AI 向けの手順書を置きました: ${skills.map((skill) => skill.path).join("、")}`,
+    ...legacySkills.map(legacyLine),
     `- 接続先: ${profileLabel(profile)}（${profile.apiOrigin}）`,
     sandboxFirst
       ? `- 本番で使うアカウント: ${creator}（テスト用の環境ではアカウントを照合しません。本番に切り替えるときに照合します）`
       : `- 使うアカウント: ${creator}`,
-    `次にやること: ${nextStep} を実行して、Cozeni にログインします。`,
+    `次にやること: ${nextStep} を実行して、Kuzila にログインします。`,
   ];
   return {
     data: {
@@ -473,6 +448,7 @@ export async function init(
       package_manager: manager,
       sdk: { name: PACKAGE_NAME, version: context.version, installed },
       skills,
+      legacy_skills: legacySkills,
       profile: name,
       api_origin: profile.apiOrigin,
       app_origin: profile.appOrigin,

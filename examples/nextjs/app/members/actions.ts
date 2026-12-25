@@ -1,7 +1,7 @@
 "use server";
-import { entitlement } from "@nulogic/cozeni-sdk/next";
+import { entitlement } from "@nulogic/kuzila-sdk/next";
 import { PROTECTED_CONTENT } from "../../lib/content";
-import { PRODUCT_ID } from "../../lib/cozeni";
+import { PRODUCT_ID } from "../../lib/kuzila";
 
 // Server Actionは直接POSTされうるので、ページとは別に毎回認可する。
 // リダイレクトせず、拒否の理由をplain objectで返す。

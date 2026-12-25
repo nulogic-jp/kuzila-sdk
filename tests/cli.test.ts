@@ -15,8 +15,8 @@ import { satisfies, skillRange } from "../src/cli/skill-version.js";
 import { createStore } from "../src/cli/store.js";
 import { fixture } from "./fixtures/external-api-v1.literal.js";
 
-const API = "https://api.cozeni.net";
-const APP = "https://cozeni.net";
+const API = "https://api.kuzila.jp";
+const APP = "https://kuzila.jp";
 const START = Date.parse("2026-09-25T00:00:00.000Z");
 const version = JSON.parse(
   await readFile(new URL("../package.json", import.meta.url), "utf8"),
@@ -193,6 +193,134 @@ async function saveLogin(
   });
 }
 
+describe("login（Kuzila の接続先）", () => {
+  it("既定の production は api.kuzila.jp でログインを最後まで通し、通信は新ドメインだけに向く", async () => {
+    const t = cli(({ path }) => {
+      if (path === "https://api.kuzila.jp/external/v1/cli/device-codes")
+        return json(deviceCode);
+      if (path === "https://api.kuzila.jp/external/v1/cli/tokens")
+        return json(token);
+      return json({}, 404);
+    });
+    expect((await t.run("login", "--json")).code).toBe(0);
+    expect(t.parsed().data).toMatchObject({
+      verification_uri: "https://kuzila.jp/device",
+      verification_uri_complete: "https://kuzila.jp/device?code=BCDF-GHJK",
+    });
+    expect((await t.run("login", "--complete", "--json")).code).toBe(0);
+    expect(t.parsed().data).toMatchObject({ key_id: "key_new" });
+    expect(
+      await createStore({ XDG_CONFIG_HOME: home }).loadCredential("production"),
+    ).toMatchObject({
+      api_origin: "https://api.kuzila.jp",
+      app_origin: "https://kuzila.jp",
+    });
+    expect(
+      t.calls.every((call) =>
+        new URL(call.path).hostname.endsWith("kuzila.jp"),
+      ),
+    ).toBe(true);
+  });
+
+  it("旧ドメインの承認URLが返ってきたら捨てて失敗にする（新ドメインの管理画面だけを信用する）", async () => {
+    const t = cli(() =>
+      json({
+        ...deviceCode,
+        verification_uri: "https://cozeni.net/device",
+        verification_uri_complete: "https://cozeni.net/device?code=BCDF-GHJK",
+      }),
+    );
+    expect((await t.run("login", "--json")).code).not.toBe(0);
+  });
+});
+
+describe("旧版が旧ドメインで保存したログイン", () => {
+  const legacy = {
+    api_origin: "https://api.cozeni.net", // brand-keep: 旧版の保存内容を再現する
+    app_origin: "https://cozeni.net", // brand-keep: 旧版の保存内容を再現する
+  };
+  it("そのまま新ドメインへキーを送って使える（origin_mismatch にしない）", async () => {
+    await saveLogin(legacy);
+    const t = cli(({ path }) =>
+      path === "https://api.kuzila.jp/external/v1/account"
+        ? json(account)
+        : json({}, 404),
+    );
+    expect((await t.run("whoami", "--json")).code).toBe(0);
+    expect(t.calls.map((call) => new URL(call.path).origin)).toEqual([
+      "https://api.kuzila.jp",
+    ]);
+  });
+  it("ログインし直すと、旧版で保存したキーも失効させる", async () => {
+    await saveLogin({ ...legacy, api_key: "cozeni_cli_old_secret" });
+    let revoked: string | null = null;
+    const t = cli(({ path, headers }) => {
+      if (path.endsWith("/cli/device-codes")) return json(deviceCode);
+      if (path.endsWith("/cli/tokens")) return json(token);
+      if (path.endsWith("/cli/logout")) {
+        revoked = headers.get("Authorization");
+        return new Response(null, { status: 204 });
+      }
+      return json({}, 404);
+    });
+    await t.run("login", "--json");
+    expect((await t.run("login", "--complete", "--json")).code).toBe(0);
+    expect(t.parsed().data.warnings ?? []).not.toContain(
+      "previous_key_not_revoked",
+    );
+    expect(revoked).toBe("Bearer cozeni_cli_old_secret");
+  });
+  it("新版でログインしても、保存ファイルは旧ドメインの値で書き、同じPCの旧版もそのまま使える", async () => {
+    const t = cli(({ path }) => {
+      if (path.endsWith("/cli/device-codes")) return json(deviceCode);
+      if (path.endsWith("/cli/tokens")) return json(token);
+      return json({}, 404);
+    });
+    await t.run("login", "--json");
+    expect((await t.run("login", "--complete", "--json")).code).toBe(0);
+    // 旧版（0.9.0）は保存された api_origin が https://api.cozeni.net と完全一致しないと origin_mismatch で止まる。
+    const saved = JSON.parse(
+      await readFile(join(home, "cozeni", "credentials.json"), "utf8"),
+    );
+    expect(saved.profiles.production).toMatchObject(legacy);
+    // 新版は新ドメインとして読む。
+    expect(
+      await createStore({ XDG_CONFIG_HOME: home }).loadCredential("production"),
+    ).toMatchObject({ api_origin: API, app_origin: APP });
+  });
+  it("旧版で始めたログインの手続きを、新版で最後まで通せる", async () => {
+    const t = cli(({ path }) => {
+      if (path === `${API}/external/v1/cli/device-codes`)
+        return json(deviceCode);
+      if (path === `${API}/external/v1/cli/tokens`) return json(token);
+      return json({}, 404);
+    });
+    await t.run("login", "--json");
+    const pendingPath = join(
+      home,
+      "cozeni",
+      "pending",
+      "login-production.json",
+    );
+    const pending = JSON.parse(await readFile(pendingPath, "utf8"));
+    await writeFile(pendingPath, JSON.stringify({ ...pending, ...legacy }), {
+      mode: 0o600,
+    });
+    expect((await t.run("login", "--complete", "--json")).code).toBe(0);
+    expect(t.calls.at(-1)?.path).toBe(`${API}/external/v1/cli/tokens`);
+  });
+  it("COZENI_API_ORIGIN に旧ドメインが残っていても production で使える", async () => {
+    await saveLogin();
+    const t = cli(() => json(account), {
+      env: { COZENI_API_ORIGIN: "https://api.cozeni.net" }, // brand-keep: 旧版の設定を再現する
+    });
+    expect((await t.run("whoami", "--json")).code).toBe(0);
+    expect(new URL(t.calls[0]?.path ?? "").origin).toBe(
+      "https://api.kuzila.jp",
+    );
+  });
+});
+
 describe("login（2段階）", () => {
   it("非対話ではデバイスコードを出してすぐ終了し、待ち状態を0600で保存する", async () => {
     const t = cli(() => json(deviceCode), { env: { CLAUDECODE: "1" } });
@@ -212,7 +340,7 @@ describe("login（2段階）", () => {
         verification_uri_complete: `${APP}/device?code=BCDF-GHJK`,
         user_code: "BCDF-GHJK",
         expires_at: "2026-09-25T00:10:00.000Z",
-        next_step: "npx cozeni login --complete",
+        next_step: "npx kuzila login --complete",
       },
     });
     // デバイスコードは出力しない。
@@ -244,7 +372,7 @@ describe("login（2段階）", () => {
     const t = cli(() =>
       json({
         ...deviceCode,
-        verification_uri_complete: "http://cozeni.net/device?code=X",
+        verification_uri_complete: "http://kuzila.jp/device?code=X",
       }),
     );
     await t.run("login", "--json");
@@ -384,7 +512,7 @@ describe("login（2段階）", () => {
     expect((await t.run("login", "--complete", "--json")).code).toBe(3);
     expect(t.parsed().error).toMatchObject({
       code: "login_required",
-      hint: expect.stringContaining("npx cozeni login"),
+      hint: expect.stringContaining("npx kuzila login"),
     });
     expect(t.calls).toHaveLength(0);
   });
@@ -471,8 +599,8 @@ describe("接続先の固定", () => {
 });
 
 describe("sandboxプロファイル", () => {
-  const SANDBOX_API = "https://api-sandbox.cozeni.net";
-  const SANDBOX_APP = "https://sandbox.cozeni.net";
+  const SANDBOX_API = "https://api-sandbox.kuzila.jp";
+  const SANDBOX_APP = "https://sandbox.kuzila.jp";
   const sandboxKey = `cozeni_sk_sandbox_${"a".repeat(64)}`;
   const productionKey = `cozeni_sk_${"b".repeat(64)}`;
   const sandboxDeviceCode = {
@@ -709,7 +837,7 @@ describe("認証とエラーの案内", () => {
     const error = t.parsed().error;
     expect(error.code).toBe("key_expired");
     expect(error.message).toContain("30日");
-    expect(error.hint).toContain("npx cozeni login");
+    expect(error.hint).toContain("npx kuzila login");
   });
   it("401で期限内なら失効の可能性を案内する", async () => {
     await saveLogin();
@@ -734,7 +862,7 @@ describe("認証とエラーの案内", () => {
     expect(code).toBe(5);
     const error = t.parsed().error;
     expect(error.code).toBe("network_unreachable");
-    expect(error.message).toContain("api.cozeni.net");
+    expect(error.message).toContain("api.kuzila.jp");
     expect(error.hint).toContain("Codex cloud");
     expect(error.hint).toContain("Claude Code on the web");
   });
@@ -988,7 +1116,7 @@ describe("products", () => {
     expect(t.parsed().data).toMatchObject({
       checkout_link: null,
       reused: true,
-      next_step: "npx cozeni link prd_1",
+      next_step: "npx kuzila link prd_1",
     });
     expect(t.calls.some((call) => call.method !== "GET")).toBe(false);
   });
@@ -1326,7 +1454,7 @@ describe("products", () => {
     expect((await t.run("products", "get", "prd_1", "--json")).code).toBe(0);
     expect(t.parsed().data).toMatchObject({
       checkout_link: null,
-      next_step: "npx cozeni link prd_1",
+      next_step: "npx kuzila link prd_1",
     });
   });
   it("getは存在しない商品をnot_foundで終了コード4にする", async () => {
@@ -1445,7 +1573,7 @@ describe("status", () => {
     for (const action of data.next_actions)
       expect(action.message).not.toContain("Stripe");
     expect(data.next_step).toBe(
-      'npx cozeni products create --name "<商品名>" --price <円> --access-url "<URL>"',
+      'npx kuzila products create --name "<商品名>" --price <円> --access-url "<URL>"',
     );
   });
   it("販売できるなら「すぐ販売できます」と返す", async () => {
@@ -1476,7 +1604,7 @@ describe("status", () => {
     );
     await t.run("status", "--json");
     expect(t.parsed().data.message_for_user).toEqual([
-      `販売できる状態かを確かめられませんでした。Cozeni の管理画面で確認してください。 ${APP}`,
+      `販売できる状態かを確かめられませんでした。Kuzila の管理画面で確認してください。 ${APP}`,
     ]);
   });
   it("キーの期限まで7日を切ったらkey_expiringを返す", async () => {
@@ -1506,26 +1634,41 @@ describe("使い方と版の照合", () => {
   });
   it("同梱のskillはこの版のSDKに対応している", async () => {
     const skill = await readFile(
-      new URL("../skills/cozeni-setup/SKILL.md", import.meta.url),
+      new URL("../skills/kuzila-setup/SKILL.md", import.meta.url),
       "utf8",
     );
     const range = skillRange(skill);
     expect(range).toBeDefined();
     expect(satisfies(version, range ?? "")).toBe(true);
   });
-  it("skillの対応版とずれていれば警告だけ出して続ける", async () => {
-    await mkdir(join(home, ".claude", "skills", "cozeni-setup"), {
-      recursive: true,
-    });
+  const writeSkill = async (name: string, key: string, range: string) => {
+    const directory = join(home, ".claude", "skills", name);
+    await mkdir(directory, { recursive: true });
     await writeFile(
-      join(home, ".claude", "skills", "cozeni-setup", "SKILL.md"),
-      '---\nname: cozeni-setup\ndescription: x\nmetadata:\n  cozeni-sdk-version: ">=0.1.0 <0.2.0"\n---\n',
+      join(directory, "SKILL.md"),
+      `---\nname: ${name}\ndescription: x\nmetadata:\n  ${key}: "${range}"\n---\n`,
     );
+  };
+  it.each([
+    ["kuzila-setup", "kuzila-sdk-version"],
+    ["cozeni-setup", "cozeni-sdk-version"],
+  ])("%sの対応版とずれていれば警告だけ出して続ける", async (name, key) => {
+    await writeSkill(name, key, ">=0.1.0 <0.2.0");
     await saveLogin();
     const t = cli(() => json(account));
     const { code, err } = await t.run("whoami", "--json");
     expect(code).toBe(0);
-    expect(err).toContain("npx @nulogic/cozeni-sdk init");
+    expect(err).toContain(join(".claude", "skills", name, "SKILL.md"));
+    expect(err).toContain("npx @nulogic/kuzila-sdk init");
+  });
+  it("同じ場所に新旧のskillがあれば、新しいほうだけを見る", async () => {
+    await writeSkill("kuzila-setup", "kuzila-sdk-version", `>=${version}`);
+    await writeSkill("cozeni-setup", "cozeni-sdk-version", ">=0.1.0 <0.2.0");
+    await saveLogin();
+    const t = cli(() => json(account));
+    const { code, err } = await t.run("whoami", "--json");
+    expect(code).toBe(0);
+    expect(err).not.toContain("警告: skill");
   });
 });
 
@@ -1580,7 +1723,7 @@ describe("既定のプロファイル", () => {
       }),
     );
     expect((await t.run("login", "--json")).code).toBe(0);
-    expect(t.parsed().data.next_step).toBe("npx cozeni login --complete");
+    expect(t.parsed().data.next_step).toBe("npx kuzila login --complete");
   });
   it("config.jsonが無ければproduction", async () => {
     await saveLogin();
@@ -1604,7 +1747,7 @@ describe("loginの冪等化とクリエイターの照合", () => {
     expect(t.parsed().data).toMatchObject({
       already_logged_in: true,
       creator_id: "cre_1",
-      next_step: "npx cozeni status",
+      next_step: "npx kuzila status",
     });
   });
   it.each([
@@ -1678,7 +1821,7 @@ describe("loginの冪等化とクリエイターの照合", () => {
     expect(t.parsed().data).toMatchObject({
       already_logged_in: false,
       creator_id: "cre_1",
-      next_step: "npx cozeni status",
+      next_step: "npx kuzila status",
     });
   });
   it("保存済みのキーのクリエイターが違えば、要求を送らずに止める", async () => {

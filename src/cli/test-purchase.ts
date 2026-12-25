@@ -315,7 +315,7 @@ async function checkEntry(
       hint:
         mark === "invalid_code"
           ? "サイトがコードを交換できませんでした。サイトの環境変数に COZENI_ENVIRONMENT=sandbox が設定され、開発サーバーを再起動したか確かめてください。"
-          : "サイトから Cozeni に接続できませんでした。開発サーバーのネットワークと、COZENI_API_ORIGIN・COZENI_ENVIRONMENT の設定を確かめてください。",
+          : "サイトから Kuzila に接続できませんでした。開発サーバーのネットワークと、COZENI_API_ORIGIN・COZENI_ENVIRONMENT の設定を確かめてください。",
     };
   // 印は無限リダイレクトの停止用で、確認には要らない。付けたままだと、権利が無くても
   // requireEntitlement がリダイレクトせず200の拒否表示を返し、入れたかどうかを区別できない。
@@ -404,14 +404,14 @@ async function checkUnpurchased(
     return {
       redirected: false,
       reason: "unexpected_destination",
-      hint: "未購入のとき、Cozeni の入場画面（enter_url）以外へ送られました。限定ページの実装を確かめてください。",
+      hint: "未購入のとき、Kuzila の入場画面（enter_url）以外へ送られました。限定ページの実装を確かめてください。",
     };
   // enter_url は購入者面のオリジンで組み立てられる（管理画面のオリジンではない）。
   if (enterOrigin && target.origin !== enterOrigin)
     return {
       redirected: false,
       reason: "enter_url_other_environment",
-      hint: `未購入のとき ${target.origin}${target.pathname} へ送られましたが、この接続先の入場画面は ${enterOrigin}${target.pathname} です。サイトの proxy の設定（どの環境の Cozeni に問い合わせているか）と、購入リンクがこの接続先のもの（${enterOrigin}/checkout/…）かを確かめてください。`,
+      hint: `未購入のとき ${target.origin}${target.pathname} へ送られましたが、この接続先の入場画面は ${enterOrigin}${target.pathname} です。サイトの proxy の設定（どの環境の Kuzila に問い合わせているか）と、購入リンクがこの接続先のもの（${enterOrigin}/checkout/…）かを確かめてください。`,
     };
   return { redirected: true };
 }
@@ -432,7 +432,7 @@ const stopAtSandbox = (end: string) => [
 
 const nextStep = (site: URL, flow: Flow | undefined) => {
   const tried = [
-    "1. テスト購入が通ったこと。購入していない状態では限定ページに入れず Cozeni の入場画面へ送られ、テスト購入では限定ページに入れました。確認のあと返金したので、ご自身でも試せます。",
+    "1. テスト購入が通ったこと。購入していない状態では限定ページに入れず Kuzila の入場画面へ送られ、テスト購入では限定ページに入れました。確認のあと返金したので、ご自身でも試せます。",
     `2. 「ご自身でも購入から入場まで試せます」。開発サーバー（${site.origin}）の購入ボタンから購入します。テストカードは ${TEST_CARD}（有効期限は未来の日付、CVC は任意の3桁）。メールアドレスはログイン用のメールアドレスで購入し、メールに届くコードを入力すると限定ページに入れます。開発サーバーはこの案内のあいだ動かしたままにします。`,
   ];
   return [
@@ -456,7 +456,7 @@ const featureNextStep = (
   return [
     "利用者に1通で次を伝えます。",
     `1. テスト購入が通り、機能が付与されました（設定値: ${entries.length === 0 ? "なし" : entries.map(([key, value]) => `${key}=${String(value)}`).join(", ")}）。`,
-    `2. Cozeni にログインしているメールアドレスと同じメールのアカウントでアプリにログインし、「${product.name}」の機能が使えることを確かめてください（サンドボックスでは購入画面を作れるのは利用者本人のメールだけです）。`,
+    `2. Kuzila にログインしているメールアドレスと同じメールのアカウントでアプリにログインし、「${product.name}」の機能が使えることを確かめてください（サンドボックスでは購入画面を作れるのは利用者本人のメールだけです）。`,
     `3. 確認の返事を受けたら \`${refund}\` で返金します。返金するまでテスト購入は残ります。`,
     ...(flow === "sandbox-first"
       ? askProduction(4)

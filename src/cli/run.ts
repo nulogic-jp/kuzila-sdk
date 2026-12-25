@@ -112,7 +112,7 @@ const commands: Record<string, string[]> = {
   switch: ["json", "help"],
 };
 
-const help = `Cozeni CLI ${version}
+const help = `Kuzila CLI ${version}
 
 使い方: ${CLI} <コマンド> [オプション]
 （init だけは SDK を入れる前に打つため ${INIT_CLI} init で呼ぶ）
@@ -158,7 +158,7 @@ const help = `Cozeni CLI ${version}
 共通オプション:
   --json                    AI向けの機械可読出力（1行のJSON）
   --yes                     確認を省略する（利用者に確認してから付ける）
-  --profile <名前>          接続するCozeniの環境。production（本番）、
+  --profile <名前>          接続するKuzilaの環境。production（本番）、
                             sandbox（サンドボックス）、または開発用に
                             init --api-origin で作った名前。既定: init で
                             選んだもの、無ければ production
@@ -440,7 +440,7 @@ export async function run(context: CliContext): Promise<number> {
       ];
       if (result.warnings.includes("server_revoke_failed"))
         human.push(
-          "注意: Cozeni 側でキーを失効できませんでした。管理画面のAPIキー一覧から失効させてください。",
+          "注意: Kuzila 側でキーを失効できませんでした。管理画面のAPIキー一覧から失効させてください。",
         );
       if (result.warnings.includes("env_key_not_revoked"))
         human.push(
@@ -601,7 +601,7 @@ async function interactiveLogin(
     instructions.verification_uri_complete ?? instructions.verification_uri;
   context.stdout.write(
     [
-      "Cozeni にログインします。",
+      "Kuzila にログインします。",
       `1. ブラウザで次のURLを開いてください（Enterキーで開きます）: ${url}`,
       `2. 表示されたコードが ${instructions.user_code} と一致することを確かめて、承認してください。`,
       "承認を待っています…",

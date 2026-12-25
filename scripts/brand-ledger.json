@@ -1,0 +1,104 @@
+{
+  "generatedBy": "bun run brand:ledger",
+  "files": {
+    ".gitignore": {
+      "display": 1
+    },
+    "README.md": {
+      "legacy": 4,
+      "display": 2
+    },
+    "SECURITY.md": {
+      "legacy": 2
+    },
+    "examples/javascript-server/web-handler.mjs": {
+      "display": 2
+    },
+    "examples/javascript-server/web-handler.test.mjs": {
+      "display": 2
+    },
+    "reserved/cozeni/README.md": {
+      "legacy": 3
+    },
+    "reserved/cozeni/bin/cozeni.js": {
+      "legacy": 2
+    },
+    "reserved/cozeni/package.json": {
+      "display": 1
+    },
+    "scripts/check-brand.ts": {
+      "domain": 1,
+      "legacy": 2,
+      "display": 17
+    },
+    "scripts/forbidden-content.mjs": {
+      "domain": 1,
+      "display": 2
+    },
+    "scripts/verify-next-runtime.mjs": {
+      "display": 1
+    },
+    "scripts/verify-package.mjs": {
+      "legacy": 1,
+      "display": 2
+    },
+    "scripts/verify-repository.mjs": {
+      "legacy": 1
+    },
+    "skills/kuzila-setup/SKILL.md": {
+      "legacy": 3
+    },
+    "src/cli/invocation.ts": {
+      "display": 2
+    },
+    "src/cli/main.ts": {
+      "display": 1
+    },
+    "src/cli/test-purchase.ts": {
+      "display": 1
+    },
+    "src/transport.ts": {
+      "legacy": 6
+    },
+    "tests/check-brand.test.ts": {
+      "domain": 4,
+      "legacy": 3,
+      "display": 10
+    },
+    "tests/cli-init.test.ts": {
+      "display": 1
+    },
+    "tests/cli-store.test.ts": {
+      "display": 5
+    },
+    "tests/cli.test.ts": {
+      "domain": 3,
+      "legacy": 3
+    },
+    "tests/fixtures/README.md": {
+      "display": 3
+    },
+    "tests/fixtures/legacy-skill-0.9.0/SKILL.md": {
+      "domain": 1,
+      "display": 45
+    },
+    "tests/fixtures/legacy-skill-0.9.0/references/javascript-server.md": {
+      "domain": 1,
+      "display": 3
+    },
+    "tests/fixtures/legacy-skill-0.9.0/references/nextjs.md": {
+      "domain": 1,
+      "display": 7
+    },
+    "tests/fixtures/openapi-external.json": {
+      "display": 6
+    },
+    "tests/next.test.ts": {
+      "display": 2
+    },
+    "tests/sdk.test.ts": {
+      "domain": 1,
+      "legacy": 2
+    }
+  }
+}

@@ -1,6 +1,6 @@
-import { denialResponse, entitlement } from "@nulogic/cozeni-sdk/next";
+import { denialResponse, entitlement } from "@nulogic/kuzila-sdk/next";
 import { PROTECTED_CONTENT } from "../../../lib/content";
-import { PRODUCT_ID } from "../../../lib/cozeni";
+import { PRODUCT_ID } from "../../../lib/kuzila";
 
 export const dynamic = "force-dynamic";
 

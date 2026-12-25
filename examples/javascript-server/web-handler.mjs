@@ -4,7 +4,7 @@ import {
   customerCookie,
   enterRedirectResponse,
   trustedSiteUrl,
-} from "@nulogic/cozeni-sdk";
+} from "@nulogic/kuzila-sdk";
 
 const privateHeaders = {
   "Cache-Control": "private, no-store",
@@ -68,11 +68,11 @@ function deniedResponse(entitlement, asJson = false) {
 
 /**
  * Web標準Request/Responseを扱うフレームワーク向けのハンドラーを作る。
- * APIキーは不要で、購入者CookieだけをCozeniへ転送する。
+ * APIキーは不要で、購入者CookieだけをKuzilaへ転送する。
  */
 export function createWebHandler(config, dependencies = {}) {
   // 接続先はCOZENI_ENVIRONMENT（production / sandbox）で選ぶ。どちらも無ければ本番。
-  // COZENI_API_ORIGINはCozeniを手元で動かす開発時だけ指定する。
+  // COZENI_API_ORIGINはKuzilaを手元で動かす開発時だけ指定する。
   const apiOrigin = config.apiOrigin || undefined;
   const environment = config.environment || undefined;
   const siteOrigin = required(config.siteOrigin, "COZENI_SITE_ORIGIN");
@@ -103,7 +103,7 @@ export function createWebHandler(config, dependencies = {}) {
     });
   const reportError = dependencies.reportError ?? ((operation) => {
     // コード、Cookie、例外本文、設定値はログへ含めない。
-    console.error("[cozeni] サーバー処理エラー", { operation });
+    console.error("[kuzila] サーバー処理エラー", { operation });
   });
 
   async function entitlement(request) {

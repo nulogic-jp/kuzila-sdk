@@ -1,11 +1,11 @@
 {
-  "name": "@nulogic/cozeni-sdk",
+  "name": "@nulogic/kuzila-sdk",
   "version": "0.9.0",
-  "description": "Cozeni外部API用のサーバー向けJavaScript SDKとCLI",
+  "description": "Kuzila外部API用のサーバー向けJavaScript SDKとCLI",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/nulogic-jp/cozeni-sdk.git"
+    "url": "git+https://github.com/nulogic-jp/kuzila-sdk.git"
   },
   "publishConfig": {
     "registry": "https://registry.npmjs.org",
@@ -16,6 +16,7 @@
     "node": ">=20"
   },
   "bin": {
+    "kuzila": "dist/cli/main.js",
     "cozeni": "dist/cli/main.js"
   },
   "exports": {
@@ -43,8 +44,8 @@
   },
   "files": [
     "dist",
-    "skills/cozeni-setup/SKILL.md",
-    "skills/cozeni-setup/references",
+    "skills/kuzila-setup/SKILL.md",
+    "skills/kuzila-setup/references",
     "README.md",
     "examples/nextjs/app",
     "examples/nextjs/lib",
@@ -71,7 +72,10 @@
     "test:next-runtime": "node scripts/verify-next-runtime.mjs",
     "setup:hooks": "git config core.hooksPath .githooks",
     "test:repository": "node scripts/verify-repository.mjs",
-    "test:example": "node scripts/verify-example.mjs"
+    "test:example": "node scripts/verify-example.mjs",
+    "check:brand": "bun run scripts/check-brand.ts",
+    "brand:ledger": "bun run scripts/check-brand.ts --write",
+    "brand:report": "bun run scripts/check-brand.ts --report"
   },
   "devDependencies": {
     "@biomejs/biome": "2.5.12",

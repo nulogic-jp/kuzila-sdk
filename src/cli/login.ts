@@ -63,7 +63,7 @@ const pendingName = (profile: Profile) => `login-${profile.name}`;
 function invalidResponse(): CliError {
   return new CliError(
     "invalid_response",
-    "Cozeni から想定外の応答がありました。",
+    "Kuzila から想定外の応答がありました。",
     {
       hint: `しばらく待ってから ${CLI} login をやり直してください。`,
     },
@@ -478,7 +478,7 @@ export async function completeLogin(
       "environment_mismatch",
       `接続先が ${credential.environment} の環境として応答したため、ログインを保存しませんでした。${profileLabel(profile)}（${profile.name} プロファイル）のキーではありません。`,
       {
-        hint: `時間をおいて ${CLI} login${profileSuffix(profile)} からやり直してください。続く場合は Cozeni へお問い合わせください。`,
+        hint: `時間をおいて ${CLI} login${profileSuffix(profile)} からやり直してください。続く場合は Kuzila へお問い合わせください。`,
         details: {
           profile: profile.name,
           server_environment: credential.environment,

@@ -6,6 +6,7 @@ import { constants } from "node:fs";
 import { lstat, mkdir, open, readdir, rename, unlink } from "node:fs/promises";
 import { homedir } from "node:os";
 import { isAbsolute, join } from "node:path";
+import { canonicalOrigin, legacyOrigin } from "../transport.js";
 import { CliError } from "./errors.js";
 import { CLI, INIT_CLI } from "./invocation.js";
 
@@ -278,19 +279,48 @@ export function createStore(env: Record<string, string | undefined>) {
           (entry.app_origin !== undefined && !isOrigin(entry.app_origin))
         )
           throw invalidConfig();
+        // 旧版が旧ドメインで保存した接続先は、新ドメインのものとして読む。
+        if (entry.api_origin !== undefined)
+          entry.api_origin = canonicalOrigin(entry.api_origin);
+        if (entry.app_origin !== undefined)
+          entry.app_origin = canonicalOrigin(entry.app_origin);
       }
       return file as Config;
     },
     async saveConfig(config: Config) {
-      await writeJson(directory, configPath, config);
+      // 旧版のCLIと共有するファイルなので、移行期間は接続先を旧ドメインの値で書く（legacyOrigin）。
+      const profiles: Record<string, ProfileConfig> = {};
+      for (const [name, entry] of Object.entries(config.profiles))
+        profiles[name] = {
+          ...entry,
+          ...(entry.api_origin !== undefined && {
+            api_origin: legacyOrigin(entry.api_origin),
+          }),
+          ...(entry.app_origin !== undefined && {
+            app_origin: legacyOrigin(entry.app_origin),
+          }),
+        };
+      await writeJson(directory, configPath, { ...config, profiles });
     },
     async loadCredential(profile: string): Promise<Credential | undefined> {
       const entry = (await loadAll()).profiles[profile];
-      return isCredential(entry) ? entry : undefined;
+      if (!isCredential(entry)) return undefined;
+      // 旧版が旧ドメインで保存したログインは、新ドメインのものとして読む（同じキーが新ホストでも使える）。
+      return {
+        ...entry,
+        api_origin: canonicalOrigin(entry.api_origin),
+        app_origin: canonicalOrigin(entry.app_origin),
+      };
     },
     async saveCredential(profile: string, credential: Credential) {
       const file = await loadAll();
-      file.profiles[profile] = credential;
+      // 旧版のCLIと共有するファイルなので、移行期間は接続先を旧ドメインの値で書く。
+      // 新ドメインで書くと、同じPCの旧版が接続先の食い違い（origin_mismatch）で止まる。
+      file.profiles[profile] = {
+        ...credential,
+        api_origin: legacyOrigin(credential.api_origin),
+        app_origin: legacyOrigin(credential.app_origin),
+      };
       await writeJson(directory, credentialsPath, file);
     },
     async removeCredential(profile: string): Promise<boolean> {
@@ -303,7 +333,15 @@ export function createStore(env: Record<string, string | undefined>) {
     async loadPending(name: string): Promise<unknown> {
       const path = pendingPath(name);
       if (!(await checkDirectory(directory))) return undefined;
-      return readJson(pendingDirectory, path);
+      const data = await readJson(pendingDirectory, path);
+      // 旧版が旧ドメインで始めたログインの手続きも、新ドメインのものとして読む。
+      if (typeof data === "object" && data !== null) {
+        const entry = data as Record<string, unknown>;
+        for (const key of ["api_origin", "app_origin"])
+          if (typeof entry[key] === "string")
+            entry[key] = canonicalOrigin(entry[key] as string);
+      }
+      return data;
     },
     async savePending(name: string, value: unknown) {
       const path = pendingPath(name);

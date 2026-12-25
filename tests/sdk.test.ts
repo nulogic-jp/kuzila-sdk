@@ -639,8 +639,8 @@ describe("購入者ポータルへのリンク（createPortalLink）", () => {
     ).rejects.toMatchObject({ code: "invalid_response" });
   });
   it.each([
-    ["production", "https://checkout.cozeni.net"],
-    ["sandbox", "https://checkout-sandbox.cozeni.net"],
+    ["production", "https://checkout.kuzila.jp"],
+    ["sandbox", "https://checkout-sandbox.kuzila.jp"],
   ] as const)(
     "既知の環境(%s)では購入者面のオリジン以外のURLを返さない",
     async (environment, checkout) => {
@@ -657,8 +657,8 @@ describe("購入者ポータルへのリンク（createPortalLink）", () => {
       for (const other of [
         "https://evil.example",
         environment === "production"
-          ? "https://checkout-sandbox.cozeni.net"
-          : "https://checkout.cozeni.net",
+          ? "https://checkout-sandbox.kuzila.jp"
+          : "https://checkout.kuzila.jp",
       ])
         await expect(client(url(other))).rejects.toMatchObject({
           code: "invalid_response",
@@ -834,8 +834,8 @@ describe("機能フラグ（購入画面の作成・購入者の照会）", () =
     }
   });
   it.each([
-    ["production", "https://checkout.cozeni.net"],
-    ["sandbox", "https://checkout-sandbox.cozeni.net"],
+    ["production", "https://checkout.kuzila.jp"],
+    ["sandbox", "https://checkout-sandbox.kuzila.jp"],
   ] as const)(
     "createCheckoutは既知の環境(%s)では購入者面のオリジン以外のURLを返さない",
     async (environment, checkout) => {
@@ -852,8 +852,8 @@ describe("機能フラグ（購入画面の作成・購入者の照会）", () =
       for (const other of [
         "https://evil.example",
         environment === "production"
-          ? "https://checkout-sandbox.cozeni.net"
-          : "https://checkout.cozeni.net",
+          ? "https://checkout-sandbox.kuzila.jp"
+          : "https://checkout.kuzila.jp",
       ])
         await expect(call(url(other))).rejects.toMatchObject({
           code: "invalid_response",
@@ -1013,20 +1013,51 @@ describe("接続する環境", () => {
   };
   it("environmentで接続先を選び、どちらも無ければ本番", async () => {
     expect(await checked({ environment: "sandbox" })).toMatch(
-      /^https:\/\/api-sandbox\.cozeni\.net\/external\/v1\//,
+      /^https:\/\/api-sandbox\.kuzila\.jp\/external\/v1\//,
     );
     expect(await checked({ environment: "production" })).toMatch(
-      /^https:\/\/api\.cozeni\.net\/external\/v1\//,
+      /^https:\/\/api\.kuzila\.jp\/external\/v1\//,
     );
-    expect(await checked({})).toMatch(/^https:\/\/api\.cozeni\.net\//);
+    expect(await checked({})).toMatch(/^https:\/\/api\.kuzila\.jp\//);
   });
   it("apiOriginがその環境のオリジンと一致すれば使う", async () => {
     expect(
       await checked({
         environment: "sandbox",
-        apiOrigin: "https://api-sandbox.cozeni.net",
+        apiOrigin: "https://api-sandbox.kuzila.jp",
       }),
-    ).toMatch(/^https:\/\/api-sandbox\.cozeni\.net\//);
+    ).toMatch(/^https:\/\/api-sandbox\.kuzila\.jp\//);
+  });
+  it("旧ドメインのapiOrigin（古いCOZENI_API_ORIGIN）は新ドメインとして扱い、環境と食い違いにしない", async () => {
+    expect(
+      await checked({
+        environment: "production",
+        apiOrigin: "https://api.cozeni.net", // brand-keep: 旧ドメインの値の読み替えを確かめる
+      }),
+    ).toMatch(/^https:\/\/api\.kuzila\.jp\/external\/v1\//);
+    expect(
+      await checked({
+        environment: "sandbox",
+        apiOrigin: "https://api-sandbox.cozeni.net", // brand-keep: 同上
+      }),
+    ).toMatch(/^https:\/\/api-sandbox\.kuzila\.jp\//);
+  });
+  it("旧ドメインのapiOriginだけでも、ポータルのURLを新しい購入者面で照合する", async () => {
+    const creatorId = "cre_0123456789abcdef0123456789abcdef";
+    const good = `https://checkout.kuzila.jp/portal/${creatorId}?cozeni_portal_code=${"a1".repeat(32)}`;
+    const client = (url: string) =>
+      createCustomerClient({
+        apiOrigin: "https://api.cozeni.net", // brand-keep: 旧ドメインの値の読み替えを確かめる
+        fetch: vi.fn().mockResolvedValue(ok({ url })),
+      });
+    await expect(
+      client(good).createPortalLink({ cookieHeader: "cozeni_customer=a.b.c" }),
+    ).resolves.toEqual({ url: good });
+    await expect(
+      client(
+        good.replace("checkout.kuzila.jp", "evil.example"),
+      ).createPortalLink({ cookieHeader: "cozeni_customer=a.b.c" }),
+    ).rejects.toMatchObject({ code: "invalid_response" });
   });
   it("不明な環境や、環境と食い違うapiOriginは作成時に拒否する", () => {
     expect(() =>
@@ -1037,7 +1068,7 @@ describe("接続する環境", () => {
     expect(() =>
       createCustomerClient({
         environment: "sandbox",
-        apiOrigin: "https://api.cozeni.net",
+        apiOrigin: "https://api.kuzila.jp",
       }),
     ).toThrow(CozeniError);
     expect(() =>

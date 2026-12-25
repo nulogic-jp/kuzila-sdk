@@ -58,7 +58,7 @@ test("Cookieを使って権利確認し、限定本文をHTMLエスケープす�
   assert.match(await response.text(), /購入者限定 &lt;本文&gt;/);
 });
 
-test("Cozeni障害時は保護APIを503で拒否する", async () => {
+test("Kuzila障害時は保護APIを503で拒否する", async () => {
   const handle = handler({
     checkEntitlement: async () => {
       throw new Error("接続失敗");
@@ -247,14 +247,14 @@ test("COZENI_ENVIRONMENTで接続先を選び、不正な値なら起動時に�
   } finally {
     globalThis.fetch = originalFetch;
   }
-  assert.match(requested[0] ?? "", /^https:\/\/api-sandbox\.cozeni\.net\//);
+  assert.match(requested[0] ?? "", /^https:\/\/api-sandbox\.kuzila\.jp\//);
   assert.throws(() =>
     createWebHandler({ ...withoutOrigin, environment: "staging" }),
   );
   assert.throws(() =>
     createWebHandler({
       ...config,
-      apiOrigin: "https://api.cozeni.net",
+      apiOrigin: "https://api.kuzila.jp",
       environment: "sandbox",
     }),
   );

@@ -70,8 +70,32 @@ for (const path of tracked) {
   }
 }
 
+// リポジトリ名は仮のため、指している場所がずれないようにする。
+const read = (path) => readFile(join(root, path), "utf8");
+const repositoryUrl = JSON.parse(await read("package.json")).repository.url;
+const repository = /github\.com\/([\w.-]+\/[\w.-]+?)\.git$/u.exec(
+  repositoryUrl,
+)?.[1];
+if (!repository) {
+  violations.push("package.json: repository.url を解釈できません");
+}
+for (const path of [
+  "reserved/cozeni/package.json", // brand-keep: 旧名の予約パッケージの場所
+  "reserved/kuzila/package.json",
+]) {
+  if (JSON.parse(await read(path)).repository.url !== repositoryUrl) {
+    violations.push(`${path}: repository.url が package.json と違います`);
+  }
+}
+const linked = [
+  ...(await read("SECURITY.md")).matchAll(/github\.com\/([\w.-]+\/[\w.-]+)/gu),
+].map((match) => match[1]);
+if (linked.length === 0 || linked.some((name) => name !== repository)) {
+  violations.push("SECURITY.md: package.json と同じリポジトリを指していません");
+}
+
 if (violations.length > 0) {
-  console.error("公開できない内容がリポジトリに含まれています:");
+  console.error("公開できない内容か食い違いがリポジトリにあります:");
   for (const violation of violations) console.error(`  - ${violation}`);
   process.exit(1);
 }

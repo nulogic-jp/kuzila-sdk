@@ -25,11 +25,11 @@ import { protectedAction } from "../app/members/actions";
 import Members from "../app/members/page";
 import { GET as portalRoute } from "../app/portal/route";
 import { PROTECTED_CONTENT } from "../lib/content";
-import { CREATOR_ID, PRODUCT_ID } from "../lib/cozeni";
+import { CREATOR_ID, PRODUCT_ID } from "../lib/kuzila";
 import nextConfig from "../next.config";
 import { config, proxy } from "../proxy";
 
-const enterUrl = `https://checkout.cozeni.net/enter?product_id=${PRODUCT_ID}`;
+const enterUrl = `https://checkout.kuzila.jp/enter?product_id=${PRODUCT_ID}`;
 beforeEach(() => {
   state.cookies.clear();
   state.cookies.set("cozeni_customer", "valid.token.jwt");
@@ -125,7 +125,7 @@ describe("enter_urlへのリダイレクトと停止条件", () => {
 });
 
 describe("購入者ポータルへのボタン", () => {
-  const portal = `https://checkout.cozeni.net/portal/${CREATOR_ID}`;
+  const portal = `https://checkout.kuzila.jp/portal/${CREATOR_ID}`;
   it("押されたときに発行したリンクへ302で送る", async () => {
     const url = `${portal}?cozeni_portal_code=${"c3".repeat(32)}`;
     api({ url });

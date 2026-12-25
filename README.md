@@ -1,15 +1,15 @@
-# @nulogic/cozeni-sdk
+# @nulogic/kuzila-sdk
 
-Cozeni外部API v1用のサーバー向けJavaScript / TypeScript SDKと、商品や販売状態を操作するCLIです。Node.js 20以降、標準fetchを持つサーバー環境で動作します。SDK本体はNext.jsに依存しません。公開npmレジストリで配布しています。
+Kuzila外部API v1用のサーバー向けJavaScript / TypeScript SDKと、商品や販売状態を操作するCLIです。Node.js 20以降、標準fetchを持つサーバー環境で動作します。SDK本体はNext.jsに依存しません。公開npmレジストリで配布しています。
 
 | | 用途 | 管理キー |
 |---|---|---|
-| CLI（`npx cozeni`） | ログイン、商品の作成・更新、購入リンクの取得、販売状態の確認 | ログインで取得（手元にだけ保存） |
+| CLI（`npx kuzila`） | ログイン、商品の作成・更新、購入リンクの取得、販売状態の確認 | ログインで取得（手元にだけ保存） |
 | 管理API | 商品の作成・更新・取得、商品画像の設定・削除、購入リンクの発行 | 必要 |
 | 機能フラグ | 購入画面の作成、購入者の機能フラグの照会（サーバーだけで使う） | 必要（`checkouts:write`・`customers:read`） |
 | 購入者API | Cookieから購入権限を判定し、保護コンテンツの表示可否を決める | 不要 |
-| ハンドオフ | Cozeniの単回コードを自サイトのCookieへ交換 | 不要 |
-| `@nulogic/cozeni-sdk/next` | Next.js 15・16でのハンドオフ・認可・リダイレクト、機能フラグの3関数 | ハンドオフ・認可は不要、機能フラグの3関数は必要 |
+| ハンドオフ | Kuzilaの単回コードを自サイトのCookieへ交換 | 不要 |
+| `@nulogic/kuzila-sdk/next` | Next.js 15・16でのハンドオフ・認可・リダイレクト、機能フラグの3関数 | ハンドオフ・認可は不要、機能フラグの3関数は必要 |
 
 **購入者限定ページのサイトは管理キーを使いません。** 管理操作は手元のCLIで行い、サイトには購入者API（キー不要）だけを組み込みます。**機能フラグを使うサイトだけは、サーバーの環境変数に専用のキーを置きます**（下の「機能フラグ」）。
 
@@ -18,7 +18,7 @@ Cozeni外部API v1用のサーバー向けJavaScript / TypeScript SDKと、商�
 サイトのプロジェクトのフォルダで `init` を実行します。**取得に認証は必要ありません。**
 
 ```sh
-npx @nulogic/cozeni-sdk@0.9.0 init --creator <クリエイターID>
+npx @nulogic/kuzila-sdk@0.9.0 init --creator <クリエイターID>
 ```
 
 `--profile` を付けない `init` は、サンドボックスで実装・テスト購入してから本番へ切り替える流れの準備です（下の「サンドボックス」）。サンドボックスを使わず本番に直接つなぐときは `--profile production` を付けます。
@@ -26,15 +26,15 @@ npx @nulogic/cozeni-sdk@0.9.0 init --creator <クリエイターID>
 `init` は次を行います（通信するのは package manager だけです）。
 
 1. 実行した場所から上へたどって `package.json` のある場所をプロジェクトのルートにする。
-2. `package.json` の `packageManager`（例 `pnpm@9.1.0`）、無ければ lockfile（`bun.lock`・`bun.lockb` → bun、`pnpm-lock.yaml` → pnpm、`yarn.lock` → yarn、`package-lock.json` か無し → npm）で package manager を決め、`@nulogic/cozeni-sdk@<実行した版>` を厳密な版で通常の依存として入れる。同じ版が依存に入っていれば入れ直さない。ワークスペースでは、リポジトリの端（`.git` のある場所）まで上位を探す。`packageManager` と lockfile が食い違えば選ばずに `package_manager_conflict` で止まる。
-3. 同梱のskill（[`skills/cozeni-setup/`](skills/cozeni-setup/SKILL.md)）を `.agents/skills/cozeni-setup` にコピーする。Claude Code の実行環境（`CLAUDECODE`）か、プロジェクトに `.claude/` があれば `.claude/skills/cozeni-setup` にもコピーする。シンボリックリンクは使わず、既存のものはこの版のskillで置き換える（同じ中身なら何もしない）。途中の `.agents`・`.agents/skills`・`.claude`・`.claude/skills` がシンボリックリンクだったり、実体がプロジェクトの外にあったりすれば、書き込まずに `unsafe_path` で止まる。
+2. `package.json` の `packageManager`（例 `pnpm@9.1.0`）、無ければ lockfile（`bun.lock`・`bun.lockb` → bun、`pnpm-lock.yaml` → pnpm、`yarn.lock` → yarn、`package-lock.json` か無し → npm）で package manager を決め、`@nulogic/kuzila-sdk@<実行した版>` を厳密な版で通常の依存として入れる。同じ版が依存に入っていれば入れ直さない。ワークスペースでは、リポジトリの端（`.git` のある場所）まで上位を探す。`packageManager` と lockfile が食い違えば選ばずに `package_manager_conflict` で止まる。
+3. 同梱のskill（[`skills/kuzila-setup/`](skills/kuzila-setup/SKILL.md)）を `.agents/skills/kuzila-setup` にコピーする。Claude Code の実行環境（`CLAUDECODE`）か、プロジェクトに `.claude/` があれば `.claude/skills/kuzila-setup` にもコピーする。シンボリックリンクは使わず、既存のものはこの版のskillで置き換える（同じ中身なら何もしない）。途中の `.agents`・`.agents/skills`・`.claude`・`.claude/skills` がシンボリックリンクだったり、実体がプロジェクトの外にあったりすれば、書き込まずに `unsafe_path` で止まる。新しいskillを置けたら、同じ場所にある旧名の `cozeni-setup` を片付ける。公開した版のまま（改行がCRLFになっただけを含む）なら消し、書き換え・ファイルの追加・シンボリックリンクなどがあれば残して知らせる（`data.legacy_skills`）。
 4. 接続先（プロファイル）と、そのプロファイルで使うクリエイターを設定ファイルに覚える（下の「既定のプロファイル」）。**`--profile` を付けずに `--creator` を渡すと、本番の管理画面の導入プロンプトの形として、本番のクリエイターIDを `production` の期待値に保存し、既定のプロファイルを `sandbox` にする**（サンドボックスではクリエイターを照合しない）。`--profile production` を付けると、サンドボックスを使わず本番に直接つなぐ。`--profile` も `--creator` も省略した再実行では、今の既定のプロファイルを引き継ぐ。保存済みのプロファイルは `--profile` だけで再初期化でき、接続先を指定し直す必要はない。
 
-package manager の出力は表示しません（認証情報を含みうるため）。失敗したら、実行したコマンド（`error.command`）と終了コード（`error.exit_code`）を `install_failed` で返すので、同じコマンドを手で実行して原因を確かめてください。手で入れる場合は `npm install @nulogic/cozeni-sdk`（または `bun add` / `pnpm add` / `yarn add`）です。
+package manager の出力は表示しません（認証情報を含みうるため）。失敗したら、実行したコマンド（`error.command`）と終了コード（`error.exit_code`）を `install_failed` で返すので、同じコマンドを手で実行して原因を確かめてください。手で入れる場合は `npm install @nulogic/kuzila-sdk`（または `bun add` / `pnpm add` / `yarn add`）です。
 
-skillは、いつどのCLIを呼ぶか、コードのどこに何を書くか、どう確かめて報告するかをAIに伝えます。追加されたskillはプロジェクトと一緒にcommitしてください。**`cozeni-setup` のフォルダは `init` が管理し、更新時に丸ごと置き換えます。手で編集せず、プロジェクト独自の手順は `AGENTS.md` などに書いてください。**frontmatterの `metadata.cozeni-sdk-version` に対応するSDKの版の範囲があり、CLIは起動時にこれを照合して、ずれていれば `init` での更新を促します。
+skillは、いつどのCLIを呼ぶか、コードのどこに何を書くか、どう確かめて報告するかをAIに伝えます。追加されたskillはプロジェクトと一緒にcommitしてください。**`kuzila-setup` のフォルダは `init` が管理し、更新時に丸ごと置き換えます。手で編集せず、プロジェクト独自の手順は `AGENTS.md` などに書いてください。**frontmatterの `metadata.kuzila-sdk-version`（旧名のskillは `cozeni-sdk-version`）に対応するSDKの版の範囲があり、CLIは起動時にこれを照合して、ずれていれば `init` での更新を促します。
 
-Cozeniの管理画面（**設定 → 開発者**）の導入プロンプトは、この `init` を最初の1コマンドとしてAIに渡します。以後AIは、CLIの出力（`next_step`・`error.hint`）とskillに従って進みます。導入プロンプトを使わず、以下のリファレンスだけを見て自分で実装することもできます。その場合も `examples/` の実装が完全な参照になります。
+Kuzilaの管理画面（**設定 → 開発者**）の導入プロンプトは、この `init` を最初の1コマンドとしてAIに渡します。以後AIは、CLIの出力（`next_step`・`error.hint`）とskillに従って進みます。導入プロンプトを使わず、以下のリファレンスだけを見て自分で実装することもできます。その場合も `examples/` の実装が完全な参照になります。
 
 ## サンドボックス
 
@@ -44,9 +44,9 @@ Cozeniの管理画面（**設定 → 開発者**）の導入プロンプトは�
 |---|---|---|
 | CLI | 指定なし（`production` プロファイル） | `--profile sandbox` |
 | SDK（サイト） | 指定なし | 環境変数 `COZENI_ENVIRONMENT=sandbox` |
-| API | `https://api.cozeni.net` | `https://api-sandbox.cozeni.net` |
-| 管理画面 | `https://cozeni.net` | `https://sandbox.cozeni.net` |
-| 購入リンク | `https://checkout.cozeni.net` | `https://checkout-sandbox.cozeni.net` |
+| API | `https://api.kuzila.jp` | `https://api-sandbox.kuzila.jp` |
+| 管理画面 | `https://kuzila.jp` | `https://sandbox.kuzila.jp` |
+| 購入リンク | `https://checkout.kuzila.jp` | `https://checkout-sandbox.kuzila.jp` |
 | APIキー | `cozeni_sk_` + 64桁 | `cozeni_sk_sandbox_` + 64桁 |
 
 - 本番の管理画面の導入プロンプトの `init --creator <本番のクリエイターID>`（`--profile` なし）は、既定のプロファイルを `sandbox` にし、本番のIDを `production` の期待値として保存します。サンドボックスのログインではクリエイターを照合せず、本番に切り替えるときのログインで照合します（別のアカウントなら `creator_mismatch`）。以後のCLIは指定なしでサンドボックスにつながります。ログインもサンドボックスのアカウントで別に行います。
@@ -57,11 +57,11 @@ Cozeniの管理画面（**設定 → 開発者**）の導入プロンプトは�
 
 ### テスト購入
 
-`npx cozeni test-purchase --product <商品ID> --site-origin <開発サーバーのURL> --json` は、サンドボックスでだけ動きます。サーバーがテストカードで決済を確定させ、CLI が限定ページに入れることを確かめて返金します。
+`npx kuzila test-purchase --product <商品ID> --site-origin <開発サーバーのURL> --json` は、サンドボックスでだけ動きます。サーバーがテストカードで決済を確定させ、CLI が限定ページに入れることを確かめて返金します。
 
 1. `production` プロファイル、または `localhost`・`127.0.0.1`・`[::1]` 以外の `--site-origin` では、何も送らずに止まります（`test_purchase_unavailable`・`site_origin_not_allowed`、終了コード2）。サーバーも本番では受け付けません。
 2. 購入権ができるまで、`login --complete` と同じ間隔（5秒）で打ち直し、最長90秒待ちます。間に合わなければ終了コード6（`authorization_pending`）で、同じコマンドを打ち直します（処理中の決済があれば新たに決済しません）。
-3. サーバーが返すワンタイムコードは**出力しません**。商品の限定ページ（`access_url` のパス）を `--site-origin` 上で `?cozeni_code=` 付きで要求し、303で戻ったページへ Cookie を付けて入れること、続けて Cookie なしで同じページを要求して Cozeni の入場画面（`enter_url`）へ送られることを確かめます。
+3. サーバーが返すワンタイムコードは**出力しません**。商品の限定ページ（`access_url` のパス）を `--site-origin` 上で `?cozeni_code=` 付きで要求し、303で戻ったページへ Cookie を付けて入れること、続けて Cookie なしで同じページを要求して Kuzila の入場画面（`enter_url`）へ送られることを確かめます。
 4. 確かめたら返金します。入場の確認に失敗したときは返金せず（`entry_check_failed`、終了コード4）、直して打ち直せば、既存の購入権を確かめてから返金します。
 5. 売上の受け取り先の登録が済んでいないとき（409 `creator_not_ready`）は、`error.hint` に登録の依頼と待ち方を示します。
 
@@ -71,23 +71,25 @@ Cozeniの管理画面（**設定 → 開発者**）の導入プロンプトは�
 
 ### 本番へ切り替える
 
-テスト購入が通ったら、利用者に「サンドボックスで確認できたので、本番を導入してよいですか？」と尋ね、許可を得てから本番にログインします（`npx cozeni login --profile production`）。
+テスト購入が通ったら、利用者に「サンドボックスで確認できたので、本番を導入してよいですか？」と尋ね、許可を得てから本番にログインします（`npx kuzila login --profile production`）。
 
 - 承認が完了し、期待するクリエイターと一致したら、`login --complete --profile production` が既定のプロファイルを `production` に書き換えます（`data.switched_to_production: true`）。以後のCLIは指定なしで本番につながります。
-- 本番にログイン済みで一致していれば、承認は求めません。`login` の `next_step` が、利用者に「切り替えてよいか」を聞くよう案内します。返事を得たら `npx cozeni switch` を実行します。
-- 切り替えたら、本番で同じ内容の商品を作り直し（`npx cozeni products create`。同じ内容があれば作らずに返す）、コード中の商品IDと購入リンクを本番のものに差し替え、サイトの環境変数から `COZENI_ENVIRONMENT` を外します。
+- 本番にログイン済みで一致していれば、承認は求めません。`login` の `next_step` が、利用者に「切り替えてよいか」を聞くよう案内します。返事を得たら `npx kuzila switch` を実行します。
+- 切り替えたら、本番で同じ内容の商品を作り直し（`npx kuzila products create`。同じ内容があれば作らずに返す）、コード中の商品IDと購入リンクを本番のものに差し替え、サイトの環境変数から `COZENI_ENVIRONMENT` を外します。
 
-サンドボックスの商品IDが本番のコードに残っていても、本番では権利が無い（`no_grant`）として扱われるだけで、エラーにはなりません。差し替え漏れは `npx cozeni products get <商品ID>` で確かめてください。
+サンドボックスの商品IDが本番のコードに残っていても、本番では権利が無い（`no_grant`）として扱われるだけで、エラーにはなりません。差し替え漏れは `npx kuzila products get <商品ID>` で確かめてください。
 
 ## CLI
 
 ```sh
-npx cozeni <コマンド> [--json] [--profile <名前>] [--yes]
+npx kuzila <コマンド> [--json] [--profile <名前>] [--yes]
 ```
 
-`init` 以外のコマンドは、SDKをプロジェクトの依存に入れてから **`npx cozeni`** で呼びます。npxはプロジェクトに入っている `cozeni` を実行します。SDKが入っていないディレクトリでは、npm の `cozeni`（Nulogicが保持する予約パッケージ。CLIは含まない）を取得し、「Cozeni の SDK がこのプロジェクトに入っていません。」と出して終了コード1で止まります。止まったら、サイトのプロジェクトのフォルダで依存を入れ直すか、`init` を実行してください。
+`init` 以外のコマンドは、SDKをプロジェクトの依存に入れてから **`npx kuzila`** で呼びます。npxはプロジェクトに入っている `kuzila` を実行します。SDKが入っていないディレクトリでは、npm の `kuzila`（Nulogicが保持する予約パッケージ。CLIは含まない）を取得し、「Kuzila の SDK がこのプロジェクトに入っていません。」と出して終了コード1で止まります。止まったら、サイトのプロジェクトのフォルダで依存を入れ直すか、`init` を実行してください。
 
-`init` はSDKを入れる前に実行するので、スコープ付きの `npx @nulogic/cozeni-sdk@<版> init` で呼びます。
+旧名の `npx cozeni` も同じコマンドとして動きます（導入済みのサイトの手順を壊さないため）。 <!-- brand-keep: 旧名のコマンドを残すことの説明 -->
+
+`init` はSDKを入れる前に実行するので、スコープ付きの `npx @nulogic/kuzila-sdk@<版> init` で呼びます。
 
 | コマンド | 役割 |
 |---|---|
@@ -95,12 +97,12 @@ npx cozeni <コマンド> [--json] [--profile <名前>] [--yes]
 | `login` | ログインを始める。承認用のURLとコードを表示する（ログイン済みなら何もしない） |
 | `login --complete` | 承認を確かめ、キーを保存する |
 | `logout` | サーバー側でキーを失効させ、手元の認証情報を消す |
-| `whoami` | 接続先の環境・クリエイター・Cozeni に登録したメールアドレス（`email`）・キーの期限を表示 |
+| `whoami` | 接続先の環境・クリエイター・Kuzila に登録したメールアドレス（`email`）・キーの期限を表示 |
 | `status` | 販売できる状態か（`sales`）、次にやること（`next_actions`）、商品一覧、キーの期限 |
 | `products list` | 商品一覧 |
 | `products get <商品ID>` | 商品1件と購入リンクの状態（取得だけで、リンクを発行しない） |
 | `products create --name <名前> --price <円> --access-url <URL> [--success-url <URL>]` | 商品を作成し、標準の購入リンクを返す。同じ内容の有効な商品があれば作らずにそれを返す（`--allow-duplicate` で作る） |
-| `products update <商品ID> [--name] [--price] [--access-url] [--success-url <URL> \| --clear-success-url]` | 商品を変更する。`--success-url`（http・https）は購入完了後に購入者を戻すURLで、設定すると Cozeni の完了画面は出ない。`--clear-success-url` で解除する |
+| `products update <商品ID> [--name] [--price] [--access-url] [--success-url <URL> \| --clear-success-url]` | 商品を変更する。`--success-url`（http・https）は購入完了後に購入者を戻すURLで、設定すると Kuzila の完了画面は出ない。`--clear-success-url` で解除する |
 | `products archive <商品ID>` | 商品をアーカイブする（購入できなくなる。確認が必要）。すでにアーカイブ済みなら何もしない |
 | `products restore <商品ID>` | アーカイブした商品を復元する。購入リンクは作り直さなくても戻る |
 | `link <商品ID>` | 標準の購入リンクを取得する（無ければ発行） |
@@ -126,7 +128,7 @@ TTYがあり、AIエージェントの実行環境（`CLAUDECODE`・`CURSOR_AGEN
 
 ### 既定のプロファイルとクリエイターの照合
 
-`init` は `$XDG_CONFIG_HOME/cozeni/config.json` に、既定のプロファイル（`default_profile`）と、プロファイルごとの期待するクリエイター（`expected_creator_id`）を保存します。秘密は含みません。
+`init` は `$XDG_CONFIG_HOME/cozeni/config.json` に、既定のプロファイル（`default_profile`）と、プロファイルごとの期待するクリエイター（`expected_creator_id`）を保存します。秘密は含みません。 <!-- brand-keep: CLIの保存先は既存のログインを保つため据え置く -->
 
 - `--profile` を省略すると、`default_profile`（無ければ `production`）を使います。`init` は `--profile` も `--creator` も省略した再実行では今の既定を引き継ぎ、`--creator` だけなら本番の管理画面のプロンプトの形（既定を `sandbox` にする）になります。
 - `production`（本番）と `sandbox`（サンドボックス）の接続先は固定で、`--api-origin`・`--app-origin`・`COZENI_API_ORIGIN` での変更を受け付けません。ログインでサーバーが返す環境がプロファイル名と違えば、キーを保存しません。それ以外のプロファイルは、`init` で `--api-origin` と `--app-origin` を必須にし、プロファイルと一緒に保存します。以後のコマンドでは省略できます（指定 → `COZENI_API_ORIGIN` → 保存した値の順）。保存済みのキーは、発行されたオリジンにしか送りません。
@@ -138,7 +140,7 @@ TTYがあり、AIエージェントの実行環境（`CLAUDECODE`・`CURSOR_AGEN
 
 ```json
 {"ok":true,"data":{}}
-{"ok":false,"error":{"code":"login_required","message":"…","hint":"npx cozeni login を実行してください。"}}
+{"ok":false,"error":{"code":"login_required","message":"…","hint":"npx kuzila login を実行してください。"}}
 ```
 
 | 終了コード | 意味 | 代表的な `error.code` |
@@ -151,7 +153,7 @@ TTYがあり、AIエージェントの実行環境（`CLAUDECODE`・`CURSOR_AGEN
 | 5 | 通信できない・一時障害 | `network_unreachable`・`unexpected_redirect`・`rate_limited`・`unavailable`・`stripe_error`・`site_unreachable` |
 | 6 | 承認待ち | `authorization_pending` |
 
-通信できないときは、Codex cloud や Claude Code on the web などクラウドで動くツール向けに、`api.cozeni.net` への通信を許可する手順を `hint` に示します。429では `retry_after_seconds` を返します。
+通信できないときは、Codex cloud や Claude Code on the web などクラウドで動くツール向けに、`api.kuzila.jp` への通信を許可する手順を `hint` に示します。429では `retry_after_seconds` を返します。
 
 ### 確認が必要な操作
 
@@ -163,7 +165,7 @@ TTYがあり、AIエージェントの実行環境（`CLAUDECODE`・`CURSOR_AGEN
 
 ### 認証情報の保存先
 
-`$XDG_CONFIG_HOME/cozeni/`（未設定なら `~/.config/cozeni/`）に保存します。プロジェクトの中には置きません。
+`$XDG_CONFIG_HOME/cozeni/`（未設定なら `~/.config/cozeni/`）に保存します。プロジェクトの中には置きません。 <!-- brand-keep: CLIの保存先は既存のログインを保つため据え置く -->
 
 - `credentials.json`：プロファイルごとのキーと接続先。平文ですが、ディレクトリ0700・ファイル0600で書きます。
 - `config.json`：既定のプロファイルと、プロファイルごとの期待するクリエイター・接続先（`init` が書く）。秘密は含みませんが、同じ権限で書きます。
@@ -172,7 +174,7 @@ TTYがあり、AIエージェントの実行環境（`CLAUDECODE`・`CURSOR_AGEN
 
 **Windowsではファイル権限の検査を行いません**（権限ビットで所有者だけに絞れないため）。Windowsでは `XDG_CONFIG_HOME` を共有フォルダや同期フォルダに向けないでください。
 
-キーは発行された接続先にだけ送ります。`production`（既定）の接続先は `https://api.cozeni.net` と `https://cozeni.net`、`sandbox` は `https://api-sandbox.cozeni.net` と `https://sandbox.cozeni.net` に固定です。キーを付けた要求はリダイレクトを追いません。
+キーは発行された接続先にだけ送ります。`production`（既定）の接続先は `https://api.kuzila.jp` と `https://kuzila.jp`、`sandbox` は `https://api-sandbox.kuzila.jp` と `https://sandbox.kuzila.jp` に固定です。キーを付けた要求はリダイレクトを追いません。
 
 環境変数 `COZENI_API_KEY` があれば、保存したキーより優先して使います（CIなど向け）。`logout` はこのキーを失効させません。
 
@@ -180,7 +182,7 @@ TTYがあり、AIエージェントの実行環境（`CLAUDECODE`・`CURSOR_AGEN
 
 ```ts
 import {readFile} from 'node:fs/promises';
-import {createManagementClient} from '@nulogic/cozeni-sdk';
+import {createManagementClient} from '@nulogic/kuzila-sdk';
 
 const client = createManagementClient({
   apiOrigin: process.env.COZENI_API_ORIGIN!,
@@ -202,7 +204,7 @@ const link = await client.checkoutLinks.get(product.id);
 // 戻り先の解除（null）とアーカイブ・復元（status）は update で行う。
 await client.products.update(product.id, {success_url: null});
 await client.products.update(product.id, {status: 'archived'}); // 'active' で復元
-const account = await client.account.get(); // account.email は Cozeni に登録したメールアドレス
+const account = await client.account.get(); // account.email は Kuzila に登録したメールアドレス
 
 // 商品画像（Blob / File）。応答は更新後の商品（images に入る）
 const image = new Blob([await readFile('./cover.png')], {type: 'image/png'});
@@ -230,7 +232,7 @@ const withoutImage = await client.products.deleteImage(product.id);
 
 | 使う場所 | 呼び方 |
 |---|---|
-| Next.js（15・16） | `@nulogic/cozeni-sdk/next` の3関数。キーと接続先を環境変数から読む |
+| Next.js（15・16） | `@nulogic/kuzila-sdk/next` の3関数。キーと接続先を環境変数から読む |
 | それ以外のサーバー | `createManagementClient` の戻り値の同名のメソッド |
 
 以降の例は `/next` の関数名で書きます。それ以外のサーバーでは `cozeni.createCheckout(...)` のように読み替えます。
@@ -253,7 +255,7 @@ COZENI_ENVIRONMENT=sandbox
 それ以外のサーバーでは、同じ環境変数から作ります。
 
 ```ts
-import {createManagementClient, type Environment} from '@nulogic/cozeni-sdk';
+import {createManagementClient, type Environment} from '@nulogic/kuzila-sdk';
 
 // サーバー専用。
 const cozeni = createManagementClient({
@@ -269,7 +271,7 @@ const cozeni = createManagementClient({
 
 ### 前提（必ず読む）
 
-- **ログインのメールアドレスの本人確認を、アプリ側で済ませておく。** Cozeniの購入画面のメールアドレスは確認していません。未確認のメールアドレスでアカウントを作れると、他人の購入を自分のアカウントで使えてしまいます。ログインが無い、またはメールアドレスの本人確認が無いサイトでは、機能フラグを使わず購入者限定ページにします。
+- **ログインのメールアドレスの本人確認を、アプリ側で済ませておく。** Kuzilaの購入画面のメールアドレスは確認していません。未確認のメールアドレスでアカウントを作れると、他人の購入を自分のアカウントで使えてしまいます。ログインが無い、またはメールアドレスの本人確認が無いサイトでは、機能フラグを使わず購入者限定ページにします。
 - **判定と上限の管理はサーバーで行う。** 画面で隠すだけにせず、機能のAPI（Route Handler・Server Action）でも照会します。
 - 設定値（`metadata`）はアプリのサーバーだけが受け取ります。ただし管理画面とAPIの応答に平文で出るので、APIキーなどの秘密の置き場にはしません。
 - 機能フラグの商品は `access_url` を持ちません（応答では `null`）。商品の種類は `access_type` で判定します。
@@ -279,7 +281,7 @@ const cozeni = createManagementClient({
 ログイン中のユーザーのメールアドレスで購入試行を作り、購入画面のURLを返します。購入画面ではメールアドレスを変更できないため、照会するメールアドレスとの食い違いを防げます。
 
 ```ts
-import {createCheckout} from '@nulogic/cozeni-sdk/next';
+import {createCheckout} from '@nulogic/kuzila-sdk/next';
 import {redirect} from 'next/navigation';
 
 // Server Action または Route Handler
@@ -297,7 +299,7 @@ URLは購入者本人にだけ渡します。すでに購入済みで購入制�
 ### 購入者の機能フラグを照会する
 
 ```ts
-import {getCustomerState, hasFeatureFlag} from '@nulogic/cozeni-sdk/next';
+import {getCustomerState, hasFeatureFlag} from '@nulogic/kuzila-sdk/next';
 
 // 付与済みの機能フラグをすべて
 const state = await getCustomerState({email: session.user.email});
@@ -317,7 +319,7 @@ const {granted, metadata} = await hasFeatureFlag({
 設定値は上限などに使い、使った量はアプリのサーバーで数えます。
 
 ```ts
-import {CozeniError, hasFeatureFlag} from '@nulogic/cozeni-sdk/next';
+import {CozeniError, hasFeatureFlag} from '@nulogic/kuzila-sdk/next';
 
 export async function POST(request: Request) {
   const user = await requireLoginUser(request); // 本人確認済みのメールアドレス
@@ -407,7 +409,7 @@ async function waitForFeatureFlag(email: string, productId: string) {
 ## 購入者API
 
 ```ts
-import {createCustomerClient} from '@nulogic/cozeni-sdk';
+import {createCustomerClient} from '@nulogic/kuzila-sdk';
 
 const customer = createCustomerClient({apiOrigin: process.env.COZENI_API_ORIGIN!});
 
@@ -423,14 +425,14 @@ if (!result.entitled) {
 }
 ```
 
-`cozeni_customer` Cookieだけを読み、既存の認証CookieはCozeniへ転送しません。未認証・無効応答・通信障害・タイムアウトのいずれでも許可せず、`unavailable`（Cozeni側の障害）を購入要求へ変換しないでください。**`unavailable`には`enterUrl`が付きません**（障害を再認証要求に変換しないため）。
+`cozeni_customer` Cookieだけを読み、既存の認証CookieはKuzilaへ転送しません。未認証・無効応答・通信障害・タイムアウトのいずれでも許可せず、`unavailable`（Kuzila側の障害）を購入要求へ変換しないでください。**`unavailable`には`enterUrl`が付きません**（障害を再認証要求に変換しないため）。
 
 `enterUrl`はAPI応答をそのまま信頼するのではなく、SDKが構造で検証してから採用します（httpsが必須、httpはlocalhost・127.0.0.1・[::1]のloopbackだけ許可、userinfo無し、pathnameは`/enter`固定、クエリは問い合わせた`productId`と一致する`product_id`の1個だけ、fragment無し）。SDKの設定にweb originを足さない方針のため、許可originの列挙ではなく構造で縛っています。APIオリジン自体は、TLS（HTTPS）で取得した応答を信頼する前提です。合わない値は省略されます（リダイレクトしません）。
 
 拒否結果からリダイレクト先を組み立てるフレームワーク非依存のヘルパーもあります。第2引数には、この結果を問い合わせた`productId`を渡してください（`enterUrl`が実際にその商品を指しているかを再検証するため）。
 
 ```ts
-import {enterRedirectUrl, enterRedirectResponse} from '@nulogic/cozeni-sdk';
+import {enterRedirectUrl, enterRedirectResponse} from '@nulogic/kuzila-sdk';
 
 const target = enterRedirectUrl(result, productId); // URL | undefined
 const response = enterRedirectResponse(result, productId); // Web標準Response(303) | undefined
@@ -446,10 +448,10 @@ const response = enterRedirectResponse(result, productId); // Web標準Response(
 
 ### 購入者ポータルへ送る
 
-サイトですでに入場している購入者を、確認コードの入力なしでCozeniの購入者ポータル（その販売者から購入した商品の一覧）へ送れます。サイトに `/portal` のようなルートを置き、「購入した商品」などのボタンはそのルートへのリンクにします。ルートのサーバー処理が `createPortalLink()` でURLを発行し、そのURLへ302でリダイレクトします。
+サイトですでに入場している購入者を、確認コードの入力なしでKuzilaの購入者ポータル（その販売者から購入した商品の一覧）へ送れます。サイトに `/portal` のようなルートを置き、「購入した商品」などのボタンはそのルートへのリンクにします。ルートのサーバー処理が `createPortalLink()` でURLを発行し、そのURLへ302でリダイレクトします。
 
 ```ts
-import {CozeniError, createCustomerClient} from '@nulogic/cozeni-sdk';
+import {CozeniError, createCustomerClient} from '@nulogic/kuzila-sdk';
 
 const customer = createCustomerClient({environment: 'production'});
 const creatorId = 'cre_...'; // 販売者のクリエイターID（秘密ではない）
@@ -466,7 +468,7 @@ export async function portal(request: Request): Promise<Response> {
   } catch (error) {
     if (error instanceof CozeniError && error.code === 'no_session') {
       // このサイトで入場していない。コード無しのポータルは、確認コードでの入場へ進める。
-      const portal = `https://checkout.cozeni.net/portal/${creatorId}`;
+      const portal = `https://checkout.kuzila.jp/portal/${creatorId}`;
       return new Response(null, {status: 302, headers: {...headers, Location: portal}});
     }
     return new Response('時間をおいてもう一度お試しください。', {status: 503, headers});
@@ -474,12 +476,12 @@ export async function portal(request: Request): Promise<Response> {
 }
 ```
 
-- 返るURLは60秒・1回限りのコード付きです。**ページの描画時に発行して `<a href>` へ埋め込まないでください**（60秒で切れます。切れたURLを開いた購入者は、Cozeniの確認コードでの入場に進みます）。ボタンは押されたときに発行するルートへのリンクにし、prefetchされる仕組み（Next.jsの `<Link>` など）を使いません。
+- 返るURLは60秒・1回限りのコード付きです。**ページの描画時に発行して `<a href>` へ埋め込まないでください**（60秒で切れます。切れたURLを開いた購入者は、Kuzilaの確認コードでの入場に進みます）。ボタンは押されたときに発行するルートへのリンクにし、prefetchされる仕組み（Next.jsの `<Link>` など）を使いません。
 - 返ったURLとコードを、アクセスログ・解析・エラー報告・レスポンスのキャッシュに残さないでください。
 - 送り先はAPIの応答と自分で決めたクリエイターIDだけで決め、リクエストのクエリ（`?next=` など）からは受け取りません（オープンリダイレクトを作らないため）。
 - `cozeni_customer` Cookieだけを転送します。Cookieが無い・不正ならAPIを呼ばずに `no_session` を投げます。APIの401も `no_session`、503は `unavailable`、通信の失敗は `network_error` / `timeout` です。`unavailable` などの障害を再入場の要求に変えないでください。
 - URLは構造で検証してから返します（httpsが必須、httpはloopbackだけ、userinfo・fragment無し、pathnameは `/portal/{クリエイターID}`、クエリは `cozeni_portal_code` の1個だけ）。`environment` か既知のAPIオリジンで本番・サンドボックスにつないでいれば、URLのオリジンがその環境の購入者面（上の「サンドボックス」の表の購入リンクのオリジン）と一致することも確かめます。`creatorId` を渡すと、URLのクリエイターIDが一致することも確かめます。合わなければ `invalid_response` を投げます。
-- コード無しのポータル（`{購入者面のオリジン}/portal/{クリエイターID}`）は、Cozeni側のセッションがあれば一覧を出し、無ければ確認コードでの入場へ進めます。サンドボックスでは購入者面のオリジンを `https://checkout-sandbox.cozeni.net` にします。
+- コード無しのポータル（`{購入者面のオリジン}/portal/{クリエイターID}`）は、Kuzila側のセッションがあれば一覧を出し、無ければ確認コードでの入場へ進めます。サンドボックスでは購入者面のオリジンを `https://checkout-sandbox.kuzila.jp` にします。
 
 ## JavaScript / TypeScriptサーバーの導入例
 
@@ -491,11 +493,11 @@ export async function portal(request: Request): Promise<Response> {
 
 [`examples/nextjs`](examples/nextjs) は買い切り1商品・`/members` 1ページの実装例です（Next.js 16）。各境界で独立に認可します。
 
-`@nulogic/cozeni-sdk/next`（Next.js 15・16専用のサブパスexport。`next` をpeerDependencyとして要求、任意）が、`cozeni_code` の交換から、`enter_url` への自動リダイレクトと無限リダイレクトの停止までを行います。**このサブパスはNext.jsのバンドラ（webpack/turbopack）を通してのみ動作します。** root export（`@nulogic/cozeni-sdk` 本体）とCLIは素のNode ESMだけで動作し、この制約を持ちません。
+`@nulogic/kuzila-sdk/next`（Next.js 15・16専用のサブパスexport。`next` をpeerDependencyとして要求、任意）が、`cozeni_code` の交換から、`enter_url` への自動リダイレクトと無限リダイレクトの停止までを行います。**このサブパスはNext.jsのバンドラ（webpack/turbopack）を通してのみ動作します。** root export（`@nulogic/kuzila-sdk` 本体）とCLIは素のNode ESMだけで動作し、この制約を持ちません。
 
 ```ts
 // proxy.ts（Next.js 16。15では middleware.ts で `cozeniProxy as middleware`）
-export { cozeniProxy as proxy } from "@nulogic/cozeni-sdk/next";
+export { cozeniProxy as proxy } from "@nulogic/kuzila-sdk/next";
 export const config = {
   matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
 };
@@ -503,7 +505,7 @@ export const config = {
 
 ```tsx
 // 保護ページ
-import { AccessDenied, requireEntitlement } from "@nulogic/cozeni-sdk/next";
+import { AccessDenied, requireEntitlement } from "@nulogic/kuzila-sdk/next";
 
 export default async function Page() {
   try {
@@ -518,17 +520,17 @@ export default async function Page() {
 
 ```tsx
 // 購入ボタン（CLIが返した購入リンク）
-<a href="https://checkout.cozeni.net/checkout/...">購入する</a>
+<a href="https://checkout.kuzila.jp/checkout/...">購入する</a>
 ```
 
 ```ts
 // app/portal/route.ts（購入者ポータルへ送るボタンの遷移先）
-import { portalRedirect } from "@nulogic/cozeni-sdk/next";
+import { portalRedirect } from "@nulogic/kuzila-sdk/next";
 
 export const dynamic = "force-dynamic";
 
 export function GET() {
-  return portalRedirect("cre_..."); // クリエイターID（`npx cozeni whoami --json` の creator_id）
+  return portalRedirect("cre_..."); // クリエイターID（`npx kuzila whoami --json` の creator_id）
 }
 ```
 
@@ -544,9 +546,9 @@ export function GET() {
 | `requireEntitlement(productId)` | page専用。権利が無ければ `enter_url` へリダイレクトする。`cozeni_handoff` の印があればリダイレクトせず `AccessDenied` を投げる（印が `unavailable` なら理由も `unavailable`） |
 | `entitlement(productId)` / `denialResponse(result, productId)` | Route Handler・Server Action用。リダイレクトしない |
 | `createCheckout({productId, email})` / `getCustomerState({email})` / `hasFeatureFlag({email, productId})` | Route Handler・Server Action用。機能フラグの購入画面の作成と購入者の照会（上の「機能フラグ」）。キーは環境変数 `COZENI_API_KEY`、接続先は `COZENI_ENVIRONMENT` から決める。設定が不正なら `invalid_input`。`NEXT_PUBLIC_COZENI_API_KEY` があれば使わずに拒否する |
-| `portalRedirect(creatorId, options?)` | Route Handler用。購入者ポータルへのリンクを発行して302で送る。このサイトで入場していなければ、コード無しのその販売者のポータル（Cozeniが確認コードでの入場へ進める）へ302。発行できなければ503（応答が合わない、たとえば返ったURLの販売者やオリジンが違うときは、クリエイターIDと `COZENI_ENVIRONMENT` の確認を促す固定文をサーバーのログに出す）。`COZENI_API_ORIGIN` で独自の接続先を使うときは購入者面のオリジンが分からないので、入場していなければ401を返す |
+| `portalRedirect(creatorId, options?)` | Route Handler用。購入者ポータルへのリンクを発行して302で送る。このサイトで入場していなければ、コード無しのその販売者のポータル（Kuzilaが確認コードでの入場へ進める）へ302。発行できなければ503（応答が合わない、たとえば返ったURLの販売者やオリジンが違うときは、クリエイターIDと `COZENI_ENVIRONMENT` の確認を促す固定文をサーバーのログに出す）。`COZENI_API_ORIGIN` で独自の接続先を使うときは購入者面のオリジンが分からないので、入場していなければ401を返す |
 
-戻り先のオリジンは `COZENI_SITE_ORIGIN` に固定し、`Host` ヘッダーを信用しません。**サイトは1つのオリジンで公開してください**（例：`www` の有無をリダイレクトで統一する）。`COZENI_SITE_ORIGIN` と違うホストでアクセスされた場合もコードの交換は行われますが、購入者のCookieはアクセスされたホストに付き、戻り先の `COZENI_SITE_ORIGIN` には届きません。単回のコードは消費されるため、購入者はメールアドレスでの再入場が必要になります。**購入者限定ページだけなら、本番で必要な環境変数は `COZENI_SITE_ORIGIN` だけです。** 機能フラグを使うサイトは、これに加えて `COZENI_API_KEY`（サーバーだけに置くAPIキー）が必要です（上の「機能フラグ」の「キーと環境変数」）。APIオリジンの既定値は `https://api.cozeni.net` です。サンドボックスにつなぐときは `COZENI_ENVIRONMENT=sandbox` を設定します（上の「サンドボックス」）。Cozeniを手元で動かす開発時だけ `COZENI_API_ORIGIN` で上書きします。商品IDと購入リンクは秘密ではないので、コードに直接書きます。
+戻り先のオリジンは `COZENI_SITE_ORIGIN` に固定し、`Host` ヘッダーを信用しません。**サイトは1つのオリジンで公開してください**（例：`www` の有無をリダイレクトで統一する）。`COZENI_SITE_ORIGIN` と違うホストでアクセスされた場合もコードの交換は行われますが、購入者のCookieはアクセスされたホストに付き、戻り先の `COZENI_SITE_ORIGIN` には届きません。単回のコードは消費されるため、購入者はメールアドレスでの再入場が必要になります。**購入者限定ページだけなら、本番で必要な環境変数は `COZENI_SITE_ORIGIN` だけです。** 機能フラグを使うサイトは、これに加えて `COZENI_API_KEY`（サーバーだけに置くAPIキー）が必要です（上の「機能フラグ」の「キーと環境変数」）。APIオリジンの既定値は `https://api.kuzila.jp` です。サンドボックスにつなぐときは `COZENI_ENVIRONMENT=sandbox` を設定します（上の「サンドボックス」）。Kuzilaを手元で動かす開発時だけ `COZENI_API_ORIGIN` で上書きします。商品IDと購入リンクは秘密ではないので、コードに直接書きます。
 
 **リダイレクトするのはpageの入口だけです。** `requireEntitlement()` はnext/navigationの `redirect()`（制御フロー例外）を投げることがあります。呼び出しは `AccessDenied` だけを捕捉し、それ以外はcatchで握りつぶさず上位へ伝播させてください。**Route Handler（JSON API）**は `entitlement()` の結果を `denialResponse()` へ渡し、401/403/503のJSONへ `enter_url` を含めます。**Server Action**はWeb Responseを返さず、`entitlement()` の結果の理由をplain objectとして返します。
 
@@ -563,6 +565,13 @@ export function GET() {
 
 Next.js 15のmiddlewareは、リダイレクト先のループバックのホスト名（`127.0.0.1`）を `localhost` に書き換えます。Next.js 15のローカル開発では、`COZENI_SITE_ORIGIN` とブラウザで開くURLを `localhost` に揃えてください（ホスト単位の購入者Cookieが届かなくなるため）。実在のドメインでは起きません。
 
+### `@nulogic/cozeni-sdk` からの移行
+
+パッケージ名を `@nulogic/kuzila-sdk` に変えました。<!-- brand-keep: 旧パッケージ名からの移行手順 -->
+依存を入れ替え、import の `@nulogic/cozeni-sdk` を `@nulogic/kuzila-sdk` に置き換えてください。<!-- brand-keep: 旧パッケージ名からの移行手順 -->
+関数・環境変数（`COZENI_API_KEY` など）・Cookie・保存済みのログインはそのまま使えます。旧ドメインの値が残った設定も新ドメインとして読みます。
+skillの名前は `cozeni-setup` から `kuzila-setup` に変わりました。`init` は、書き換えていない旧skillを消し、書き換えてあれば残して知らせます。残ったものは、必要な内容を `AGENTS.md` などへ移してからフォルダごと消してください。<!-- brand-keep: 旧名からの移行手順 -->
+
 ### 0.3系からの移行
 
 0.3系の書き方（`COZENI_PRODUCT_ID` などの環境変数、`requireEntitlement({ apiOrigin, productId, haltRedirect })`、`nextEntitlement()`、handoffのRoute Handler）はそのまま動きます。移行は必須ではありません。移行する場合は、handoffとCookie消去のルート、ページ内の `cozeni_code` の転送と印の処理を削除し、上の `proxy.ts` と `requireEntitlement(productId)` に置き換えます。0.3系で使っていた商品登録helper（`skills/cozeni-setup/scripts/`）と `.cozeni/` の状態ファイルはCLIに置き換わりました。
@@ -577,6 +586,6 @@ bun run check
 
 開発用フックは `bun run setup:hooks` で `core.hooksPath` を `.githooks` に設定します。以後コミット前に `format:check` / `lint` / `typecheck` / `test` が走ります。整形とlintの自動修正は `bun run format`、迂回は `git commit --no-verify` です。[CI](.github/workflows/ci.yml) はmainへのpushとpull requestでSDKと導入例のビルドを検証します。
 
-`bun run test:next-runtime` は `check` に含みます（`check` では直前に `build` が走ります）。現在の `dist` をnpm packしたtarball（`scripts/example-consumer.mjs`）で一時consumerを作り、Next.js 16（`proxy.ts`）と15（`middleware.ts`）のそれぞれで `bun install` / `next build` / `next start` まで行います。単独で実行するときは、先に `bun run build` を実行してください（packは `--ignore-scripts` のため、古い `dist` のまま検証してしまいます）。ローカルのCozeni API互換モックを起動し、実際に起動した本番相当サーバーへHTTPで到達して、ハンドオフの交換とコード除去、印の設定と消去、外部enter_urlへのリダイレクトと停止条件、Route Handlerが実際にリダイレクトしないことを確認します。Server Actionの非リダイレクト・plain object返却はNext.jsのAction ID解決が実HTTPでは複雑なため、vitestのユニットテスト（`examples/nextjs/tests/security.test.ts`）側で検証します。
+`bun run test:next-runtime` は `check` に含みます（`check` では直前に `build` が走ります）。現在の `dist` をnpm packしたtarball（`scripts/example-consumer.mjs`）で一時consumerを作り、Next.js 16（`proxy.ts`）と15（`middleware.ts`）のそれぞれで `bun install` / `next build` / `next start` まで行います。単独で実行するときは、先に `bun run build` を実行してください（packは `--ignore-scripts` のため、古い `dist` のまま検証してしまいます）。ローカルのKuzila API互換モックを起動し、実際に起動した本番相当サーバーへHTTPで到達して、ハンドオフの交換とコード除去、印の設定と消去、外部enter_urlへのリダイレクトと停止条件、Route Handlerが実際にリダイレクトしないことを確認します。Server Actionの非リダイレクト・plain object返却はNext.jsのAction ID解決が実HTTPでは複雑なため、vitestのユニットテスト（`examples/nextjs/tests/security.test.ts`）側で検証します。
 
 CLIのテスト（`tests/cli.test.ts`・`tests/cli-sandbox-flow.test.ts`・`tests/cli-store.test.ts`）は、通信をモックし、一時ディレクトリを `XDG_CONFIG_HOME` にして、保存ファイルの権限と置き換えを含めて検証します。

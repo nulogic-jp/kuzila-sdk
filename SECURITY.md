@@ -8,7 +8,7 @@
 
 **公開Issueでは報告しないでください。**
 
-[Security Advisories](https://github.com/nulogic-jp/cozeni-sdk/security/advisories/new) から
+[Security Advisories](https://github.com/nulogic-jp/kuzila-sdk/security/advisories/new) から
 非公開で報告してください。次の内容が含まれていると調査が早く進みます。
 
 - 影響を受けるバージョン
@@ -24,15 +24,15 @@
 
 このSDKはサーバー上で動作し、以下を扱います。
 
-- Cozeni外部APIのAPIキー（管理クライアント）
+- Kuzila外部APIのAPIキー（管理クライアント）
 - 購入者のハンドオフコードとセッショントークン
 - 購入者セッションのCookie（`cozeni_customer`）と、ハンドオフ直後の印（`cozeni_handoff`。秘密を含まない）
 
 そのため、ブラウザでの実行は明示的に拒否しています。
 APIキーをクライアントサイドのバンドルへ含めないでください。
 
-同梱のCLI（bin名 `cozeni`）は、ログインで得たAPIキーを利用者のホームディレクトリ
-（`$XDG_CONFIG_HOME/cozeni/`、既定は `~/.config/cozeni/`）に平文で保存します。
+同梱のCLI（bin名 `kuzila`）は、ログインで得たAPIキーを利用者のホームディレクトリ
+（`$XDG_CONFIG_HOME/cozeni/`、既定は `~/.config/cozeni/`）に平文で保存します。 <!-- brand-keep: CLIの保存先は既存のログインを保つため据え置く -->
 ディレクトリ0700・ファイル0600で書き、シンボリックリンクや緩い権限を見つけたら読み書きしません。
 キーは発行された接続先にだけ送り、リダイレクトを追いません。キーの権限は商品と購入リンクの操作に限られ、
 発行から30日で失効します。このファイルをリポジトリや本番環境へ持ち出さないでください。

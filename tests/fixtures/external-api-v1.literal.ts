@@ -17,7 +17,7 @@ export const fixture = {
       blockers: [
         {
           code: "review_rejected",
-          action_url: "https://cozeni.net/settings/onboarding",
+          action_url: "https://kuzila.jp/settings/onboarding",
           rejection: {
             reason_code: "tokushoho_missing_contact",
             note: "特定商取引法の連絡先を確認できませんでした",
@@ -25,7 +25,7 @@ export const fixture = {
         },
         {
           code: "stripe_onboarding_incomplete",
-          action_url: "https://cozeni.net/settings/onboarding",
+          action_url: "https://kuzila.jp/settings/onboarding",
         },
       ],
       warnings: [],
@@ -53,7 +53,7 @@ export const fixture = {
     images: [
       {
         id: "fil_0123456789abcdef0123456789abcdef",
-        url: "https://api.cozeni.net/v1/product-images/fil_0123456789abcdef0123456789abcdef",
+        url: "https://api.kuzila.jp/v1/product-images/fil_0123456789abcdef0123456789abcdef",
         content_type: "image/png",
         size_bytes: 482133,
       },
@@ -223,8 +223,8 @@ export const fixture = {
   cli_device_code: {
     device_code: "fixture-only-not-a-valid-device-code-000000",
     user_code: "BCDF-GHJK",
-    verification_uri: "https://cozeni.net/device",
-    verification_uri_complete: "https://cozeni.net/device?code=BCDF-GHJK",
+    verification_uri: "https://kuzila.jp/device",
+    verification_uri_complete: "https://kuzila.jp/device?code=BCDF-GHJK",
     expires_in: 600,
     interval: 5,
   },
@@ -293,7 +293,7 @@ export const fixture = {
       blockers: [
         {
           code: "stripe_not_connected",
-          action_url: "https://sandbox.cozeni.net/settings/onboarding",
+          action_url: "https://sandbox.kuzila.jp/settings/onboarding",
         },
       ],
     },

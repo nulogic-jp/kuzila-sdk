@@ -59,7 +59,7 @@ export class CozeniError extends Error {
     retryAfterSeconds?: number,
   ) {
     super(
-      "Cozeniへの要求を完了できませんでした。codeとstatusを確認してください。",
+      "Kuzilaへの要求を完了できませんでした。codeとstatusを確認してください。",
     );
     this.name = "CozeniError";
     this.code = knownCodes.has(code) ? code : "invalid_response";
@@ -95,15 +95,47 @@ export function origin(value: string): URL {
 }
 /** 環境ごとの既知のAPIオリジン。 */
 export const API_ORIGINS = {
-  production: "https://api.cozeni.net",
-  sandbox: "https://api-sandbox.cozeni.net",
+  production: "https://api.kuzila.jp",
+  sandbox: "https://api-sandbox.kuzila.jp",
 } as const;
 export type Environment = keyof typeof API_ORIGINS;
 /** 環境ごとの購入者面（購入・入場・購入者ポータル）のオリジン。管理画面とは別のホスト。 */
 export const CHECKOUT_ORIGINS = {
-  production: "https://checkout.cozeni.net",
-  sandbox: "https://checkout-sandbox.cozeni.net",
+  production: "https://checkout.kuzila.jp",
+  sandbox: "https://checkout-sandbox.kuzila.jp",
 } as const satisfies Record<Environment, string>;
+
+/**
+ * 旧ドメインのオリジンと、それに当たる新ドメインのオリジン。
+ * 旧ドメインの値が残った設定（COZENI_API_ORIGIN）や、旧版のCLIが保存したログイン情報を
+ * 新ドメインとして扱い、SDKを上げただけで止まらないようにする。旧ホストは移行期間も応答するが、新しい版は新ホストへ送る。
+ */
+const LEGACY_ORIGINS: Readonly<Record<string, string>> = {
+  "https://api.cozeni.net": "https://api.kuzila.jp", // brand-keep: 旧ドメインの値を新ドメインへ読み替える
+  "https://api-sandbox.cozeni.net": "https://api-sandbox.kuzila.jp", // brand-keep: 旧ドメインの値の読み替え
+  "https://cozeni.net": "https://kuzila.jp", // brand-keep: 旧ドメインの値の読み替え
+  "https://sandbox.cozeni.net": "https://sandbox.kuzila.jp", // brand-keep: 旧ドメインの値の読み替え
+  "https://checkout.cozeni.net": "https://checkout.kuzila.jp", // brand-keep: 旧ドメインの値の読み替え
+  "https://checkout-sandbox.cozeni.net": "https://checkout-sandbox.kuzila.jp", // brand-keep: 旧ドメインの値の読み替え
+};
+
+/** 旧ドメインのオリジンなら新ドメインのオリジンに読み替える。それ以外はそのまま返す。 */
+export function canonicalOrigin(value: string): string {
+  return Object.hasOwn(LEGACY_ORIGINS, value)
+    ? (LEGACY_ORIGINS[value] as string)
+    : value;
+}
+
+/**
+ * 新ドメインのオリジンなら、それに当たる旧ドメインのオリジンを返す。それ以外はそのまま返す。
+ * CLIの保存ファイルは旧版と共有するため、移行期間は旧ドメインの値で書き、旧版のCLIも同じログインを
+ * 使えるようにする（旧版は接続先が旧ドメインと完全一致しないと止まる）。読むときは canonicalOrigin で新ドメインに戻す。
+ */
+export function legacyOrigin(value: string): string {
+  for (const [legacy, current] of Object.entries(LEGACY_ORIGINS))
+    if (current === value) return legacy;
+  return value;
+}
 
 /**
  * 解決済みのAPIオリジンが既知の環境のものなら、その環境の購入者面のオリジンを返す。
@@ -134,7 +166,7 @@ export function resolveApiOrigin(options: {
     throw new CozeniError("invalid_input");
   const known = environment ? API_ORIGINS[environment] : undefined;
   if (options.apiOrigin === undefined) return known ?? API_ORIGINS.production;
-  const given = origin(options.apiOrigin).origin;
+  const given = canonicalOrigin(origin(options.apiOrigin).origin);
   if (known && given !== known) throw new CozeniError("invalid_input");
   return given;
 }

@@ -7,12 +7,12 @@ import { type CliContext, run } from "../src/cli/run.js";
 import { createStore } from "../src/cli/store.js";
 import { fixture } from "./fixtures/external-api-v1.literal.js";
 
-const PROD_API = "https://api.cozeni.net";
-const PROD_APP = "https://cozeni.net";
-const SBX_API = "https://api-sandbox.cozeni.net";
-const SBX_APP = "https://sandbox.cozeni.net";
+const PROD_API = "https://api.kuzila.jp";
+const PROD_APP = "https://kuzila.jp";
+const SBX_API = "https://api-sandbox.kuzila.jp";
+const SBX_APP = "https://sandbox.kuzila.jp";
 // 購入者面（checkout / enter）。本体は enter_url を CHECKOUT_BASE_URL から組み立てる（N-2）。
-const SBX_CHECKOUT = "https://checkout-sandbox.cozeni.net";
+const SBX_CHECKOUT = "https://checkout-sandbox.kuzila.jp";
 const SITE = "http://localhost:3000";
 const START = Date.parse("2026-10-06T00:00:00.000Z");
 const PRODUCT_ID = `prd_${"0".repeat(32)}`;
@@ -209,7 +209,7 @@ describe("本番へのログイン（V-23）", () => {
     expect(data.already_logged_in).toBe(true);
     expect(data.next_step).toContain("本番を導入してよいですか");
     expect(data.next_step).toContain("許可をすでに得ていれば");
-    expect(data.next_step).toContain("npx cozeni switch");
+    expect(data.next_step).toContain("npx kuzila switch");
     expect(await defaultProfile()).toBe("sandbox");
   });
   it("承認が完了して一致すれば、既定を production に書き換え、差し替えの手順を返す", async () => {
@@ -310,7 +310,7 @@ describe("本番へのログイン（V-23）", () => {
       "実際にはお金が動かないテスト用の環境（サンドボックス）",
     );
     expect(step).toContain("会員登録");
-    expect(step).toContain("npx cozeni login --complete");
+    expect(step).toContain("npx kuzila login --complete");
     const production = cli(() => json(productionDeviceCode));
     await production.run("login", "--profile", "production", "--json");
     expect(production.parsed().data.next_step).not.toContain("サンドボックス");
@@ -486,7 +486,7 @@ describe("status（サンドボックスの売上の受け取り先の登録）"
         : json({ items: [], next_cursor: null }),
     );
     await t.run("status", "--json");
-    expect(t.parsed().data.next_step).toMatch(/^npx cozeni products create/);
+    expect(t.parsed().data.next_step).toMatch(/^npx kuzila products create/);
     expect(t.parsed().data.message_for_user.join("\n")).toContain(
       "売上の受け取り先を登録してください。",
     );
@@ -640,7 +640,7 @@ describe("test-purchase", () => {
     expect(step.indexOf("本番を導入してよいですか")).toBeLessThan(
       step.indexOf("login --profile production"),
     );
-    expect(step).not.toContain("先に `npx cozeni login --profile production");
+    expect(step).not.toContain("先に `npx kuzila login --profile production");
     for (const secret of [HANDOFF_CODE, CUSTOMER_COOKIE, sandboxKey]) {
       expect(out).not.toContain(secret);
       expect(err).not.toContain(secret);
@@ -796,7 +796,7 @@ describe("test-purchase", () => {
   it.each([
     [
       "本番の購入者面",
-      `https://checkout.cozeni.net/enter?product_id=${PRODUCT_ID}`,
+      `https://checkout.kuzila.jp/enter?product_id=${PRODUCT_ID}`,
     ],
     ["サンドボックスの管理画面", `${SBX_APP}/enter?product_id=${PRODUCT_ID}`],
   ])(
@@ -1007,7 +1007,7 @@ describe("test-purchase", () => {
       });
       expect(data.next_step).toContain("daily_messages=100, plan=pro");
       expect(data.next_step).toContain(
-        `npx cozeni test-purchase --product ${PRODUCT_ID} --refund --json`,
+        `npx kuzila test-purchase --product ${PRODUCT_ID} --refund --json`,
       );
       // sandbox-first では、返金のあとに本番への許可の問いが続く。
       expect(data.next_step).toContain("本番を導入してよいですか？");
@@ -1043,7 +1043,7 @@ describe("test-purchase", () => {
         0,
       );
       expect(t.parsed().data.next_step).toContain(
-        `npx cozeni test-purchase --product ${PRODUCT_ID} --refund --profile sandbox --json`,
+        `npx kuzila test-purchase --product ${PRODUCT_ID} --refund --profile sandbox --json`,
       );
     });
     it("--refund は返金だけを呼び、印を消す。nothing_to_refund でも成功", async () => {
@@ -1378,7 +1378,7 @@ describe("返金していないテスト購入（機能フラグ）", () => {
     url.endsWith("/account")
       ? json(account("sandbox"))
       : json({ items: [], next_cursor: null });
-  const refundCommand = `npx cozeni test-purchase --product ${PRODUCT_ID} --refund`;
+  const refundCommand = `npx kuzila test-purchase --product ${PRODUCT_ID} --refund`;
 
   beforeEach(async () => {
     await sandboxFirst();
@@ -1448,7 +1448,7 @@ describe("返金していないテスト購入（機能フラグ）", () => {
 describe("skill の版", () => {
   it("同梱のskillの対応版にこの版が含まれ、test-purchase と switch を案内している", async () => {
     const skill = await readFile(
-      new URL("../skills/cozeni-setup/SKILL.md", import.meta.url),
+      new URL("../skills/kuzila-setup/SKILL.md", import.meta.url),
       "utf8",
     );
     const { version } = JSON.parse(
@@ -1463,7 +1463,7 @@ describe("skill の版", () => {
   });
   it("skill は機能フラグの前にログインとメールアドレスの本人確認を確かめ、無ければ購入者限定ページで進める", async () => {
     const skill = await readFile(
-      new URL("../skills/cozeni-setup/SKILL.md", import.meta.url),
+      new URL("../skills/kuzila-setup/SKILL.md", import.meta.url),
       "utf8",
     );
     expect(skill).toContain("ログインのメールアドレスの本人確認");
@@ -1480,7 +1480,7 @@ describe("skill の版", () => {
   });
   it("nextjs.md と javascript-server.md の機能フラグは、画面とAPIの両方で hasFeatureFlag を呼び、NEXT_PUBLIC_ にしないと書く", async () => {
     const nextjs = await readFile(
-      new URL("../skills/cozeni-setup/references/nextjs.md", import.meta.url),
+      new URL("../skills/kuzila-setup/references/nextjs.md", import.meta.url),
       "utf8",
     );
     const section = nextjs.slice(nextjs.indexOf("## 7. 機能フラグ"));
@@ -1493,7 +1493,7 @@ describe("skill の版", () => {
     expect(section).toContain("利用者本人");
     const server = await readFile(
       new URL(
-        "../skills/cozeni-setup/references/javascript-server.md",
+        "../skills/kuzila-setup/references/javascript-server.md",
         import.meta.url,
       ),
       "utf8",
@@ -1503,7 +1503,7 @@ describe("skill の版", () => {
   });
   it("売上の受け取り先のテスト登録は、画面ごとのテスト用の操作と導入プロンプトの値で案内する（V-29）", async () => {
     const skill = await readFile(
-      new URL("../skills/cozeni-setup/SKILL.md", import.meta.url),
+      new URL("../skills/kuzila-setup/SKILL.md", import.meta.url),
       "utf8",
     );
     expect(skill).not.toContain("テストデータを使う");

@@ -496,7 +496,7 @@ export function createCustomerClient(options: ClientOptions) {
   const checkoutOrigin = knownCheckoutOrigin(resolveApiOrigin(options));
   return {
     /**
-     * 購入者ポータル（Cozeniの `/portal/{クリエイターID}`）を確認コードの入力なしで開く
+     * 購入者ポータル（Kuzilaの `/portal/{クリエイターID}`）を確認コードの入力なしで開く
      * URLを発行する。URLのコードは60秒・1回限りなので、購入者がボタンを押したときに
      * サーバーで呼び、返ったURLへそのままリダイレクトする（ページの描画時に発行しない）。
      * URLとコードはログ・解析・エラー・キャッシュに残さない。
