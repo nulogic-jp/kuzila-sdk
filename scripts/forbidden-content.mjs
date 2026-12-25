@@ -9,11 +9,12 @@ export const forbiddenContent = [
   },
   {
     label: "private本体リポジトリ参照",
-    pattern: /nulogic-jp\/cozeni(?!-sdk)(?=$|[./#:\s"'`])/giu,
+    // 公開リポジトリ（-sdk が付く名前）は対象外。
+    pattern: /nulogic-jp\/(?:cozeni|kuzila)(?![\w-])/giu,
   },
   {
     label: "移行元privateリポジトリ参照",
-    pattern: /cozeni-private-sdk/giu,
+    pattern: /(?:cozeni|kuzila)-private-sdk/giu,
   },
   {
     label: "private PR番号",

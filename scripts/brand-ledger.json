@@ -33,7 +33,7 @@
     },
     "scripts/forbidden-content.mjs": {
       "domain": 1,
-      "display": 2
+      "display": 3
     },
     "scripts/verify-next-runtime.mjs": {
       "display": 1
