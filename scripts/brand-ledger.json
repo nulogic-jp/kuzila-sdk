@@ -17,24 +17,6 @@
     "examples/javascript-server/web-handler.test.mjs": {
       "display": 2
     },
-    "examples/nextjs/app/api/protected/route.ts": {
-      "display": 1
-    },
-    "examples/nextjs/app/members/actions.ts": {
-      "display": 1
-    },
-    "examples/nextjs/app/members/page.tsx": {
-      "display": 1
-    },
-    "examples/nextjs/app/page.tsx": {
-      "display": 1
-    },
-    "examples/nextjs/app/portal/route.ts": {
-      "display": 1
-    },
-    "examples/nextjs/tests/security.test.ts": {
-      "display": 1
-    },
     "reserved/cozeni/README.md": {
       "legacy": 3
     },
