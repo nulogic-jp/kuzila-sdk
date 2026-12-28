@@ -270,24 +270,54 @@ describe("旧版が旧ドメインで保存したログイン", () => {
     );
     expect(revoked).toBe("Bearer cozeni_cli_old_secret");
   });
-  it("新版でログインしても、保存ファイルは旧ドメインの値で書き、同じPCの旧版もそのまま使える", async () => {
+  it("旧の保存先を引っ越し、ログインし直すと新ドメインの値で保存する", async () => {
+    await mkdir(join(home, "cozeni"), { mode: 0o700 });
+    await writeFile(
+      join(home, "cozeni", "credentials.json"),
+      JSON.stringify({
+        version: 1,
+        profiles: {
+          production: {
+            ...token,
+            ...legacy,
+            api_key: "cozeni_cli_old_secret",
+            key_id: "key_old",
+          },
+        },
+      }),
+      { mode: 0o600 },
+    );
     const t = cli(({ path }) => {
       if (path.endsWith("/cli/device-codes")) return json(deviceCode);
       if (path.endsWith("/cli/tokens")) return json(token);
+      if (path.endsWith("/cli/logout"))
+        return new Response(null, { status: 204 });
       return json({}, 404);
     });
     await t.run("login", "--json");
     expect((await t.run("login", "--complete", "--json")).code).toBe(0);
-    // 旧版（0.9.0）は保存された api_origin が https://api.cozeni.net と完全一致しないと origin_mismatch で止まる。
-    const saved = JSON.parse(
-      await readFile(join(home, "cozeni", "credentials.json"), "utf8"),
+    expect(t.parsed().data.credentials_path).toBe(
+      join(home, "kuzila", "credentials.json"),
     );
-    expect(saved.profiles.production).toMatchObject(legacy);
-    // 新版は新ドメインとして読む。
-    expect(
-      await createStore({ XDG_CONFIG_HOME: home }).loadCredential("production"),
-    ).toMatchObject({ api_origin: API, app_origin: APP });
+    await expect(lstat(join(home, "cozeni"))).rejects.toThrow();
+    const saved = JSON.parse(
+      await readFile(join(home, "kuzila", "credentials.json"), "utf8"),
+    );
+    expect(saved.profiles.production).toMatchObject({
+      api_origin: API,
+      app_origin: APP,
+    });
   });
+  it.each(["KUZILA_API_KEY", "COZENI_API_KEY"])(
+    "%s で接続先も決まる実行は、旧の保存先を移さない",
+    async (name) => {
+      await mkdir(join(home, "cozeni"), { mode: 0o700 });
+      const t = cli(() => json(account), { env: { [name]: "env_secret" } });
+      expect((await t.run("whoami", "--json")).code).toBe(0);
+      expect((await lstat(join(home, "cozeni"))).isDirectory()).toBe(true);
+      await expect(lstat(join(home, "kuzila"))).rejects.toThrow();
+    },
+  );
   it("旧版で始めたログインの手続きを、新版で最後まで通せる", async () => {
     const t = cli(({ path }) => {
       if (path === `${API}/external/v1/cli/device-codes`)
@@ -298,7 +328,7 @@ describe("旧版が旧ドメインで保存したログイン", () => {
     await t.run("login", "--json");
     const pendingPath = join(
       home,
-      "cozeni",
+      "kuzila",
       "pending",
       "login-production.json",
     );
@@ -345,7 +375,7 @@ describe("login（2段階）", () => {
     });
     // デバイスコードは出力しない。
     expect(JSON.stringify(output)).not.toContain(deviceCode.device_code);
-    const pending = join(home, "cozeni", "pending", "login-production.json");
+    const pending = join(home, "kuzila", "pending", "login-production.json");
     expect((await lstat(pending)).mode & 0o777).toBe(0o600);
   });
   it("期限内に再実行したら同じコードを出し直し、二重に発行しない", async () => {
@@ -448,7 +478,7 @@ describe("login（2段階）", () => {
     expect((await t.run("login", "--complete", "--json")).code).toBe(exit);
     expect(t.parsed().error.code).toBe(error);
     await expect(
-      lstat(join(home, "cozeni", "pending", "login-production.json")),
+      lstat(join(home, "kuzila", "pending", "login-production.json")),
     ).rejects.toThrow();
   });
   it("成功したらキーを保存し、保存後に前のキーをログアウトさせる", async () => {
@@ -479,10 +509,10 @@ describe("login（2段階）", () => {
     });
     expect(out + err).not.toContain(token.api_key);
     expect(
-      (await lstat(join(home, "cozeni", "credentials.json"))).mode & 0o777,
+      (await lstat(join(home, "kuzila", "credentials.json"))).mode & 0o777,
     ).toBe(0o600);
     await expect(
-      lstat(join(home, "cozeni", "pending", "login-production.json")),
+      lstat(join(home, "kuzila", "pending", "login-production.json")),
     ).rejects.toThrow();
   });
   it("前のキーの失効に失敗しても、ログインは成功として警告だけ出す", async () => {
@@ -608,6 +638,119 @@ describe("sandboxプロファイル", () => {
     verification_uri: `${SANDBOX_APP}/device`,
     verification_uri_complete: `${SANDBOX_APP}/device?code=BCDF-GHJK`,
   };
+
+  // APIが今後発行する kuzila_sk_ と、以前に発行した cozeni_sk_ の両方を扱う。
+  const keyCases = ["kuzila", "cozeni"].flatMap((brand) => [
+    {
+      name: `${brand}_sk_`,
+      apiKey: `${brand}_sk_${"c".repeat(64)}`,
+      environment: "production",
+      other: "sandbox",
+    },
+    {
+      name: `${brand}_sk_sandbox_`,
+      apiKey: `${brand}_sk_sandbox_${"c".repeat(64)}`,
+      environment: "sandbox",
+      other: "production",
+    },
+  ]);
+  const deviceCodeFor = (profile: string) =>
+    profile === "sandbox" ? sandboxDeviceCode : deviceCode;
+
+  describe.each(keyCases)("$name のキー", ({ apiKey, environment, other }) => {
+    const mismatch = {
+      code: "environment_mismatch",
+      profile: other,
+      key_environment: environment,
+    };
+
+    it("環境変数のキーは、同じ環境にだけ送る", async () => {
+      const t = cli(() => json({ ...account, environment }), {
+        env: { COZENI_API_KEY: apiKey },
+      });
+      expect((await t.run("whoami", "--profile", other, "--json")).code).toBe(
+        2,
+      );
+      expect(t.parsed().error).toMatchObject(mismatch);
+      expect(t.calls).toHaveLength(0);
+      expect(
+        (await t.run("whoami", "--profile", environment, "--json")).code,
+      ).toBe(0);
+      expect(t.calls[0]?.init.headers).toBeDefined();
+      expect(new Headers(t.calls[0]?.init.headers).get("Authorization")).toBe(
+        `Bearer ${apiKey}`,
+      );
+    });
+
+    it("保存済みのキーは、同じ環境にだけ送る", async () => {
+      const save = (profile: string) =>
+        createStore({ XDG_CONFIG_HOME: home }).saveCredential(profile, {
+          api_origin: profile === "sandbox" ? SANDBOX_API : API,
+          app_origin: profile === "sandbox" ? SANDBOX_APP : APP,
+          api_key: apiKey,
+          key_id: "key_1",
+          creator_id: "crt_1",
+          environment: profile,
+          expires_at: "2026-10-25T00:00:00.000Z",
+        });
+      await save(other);
+      await save(environment);
+      const t = cli(() => json({ ...account, environment }));
+      expect((await t.run("whoami", "--profile", other, "--json")).code).toBe(
+        2,
+      );
+      expect(t.parsed().error).toMatchObject(mismatch);
+      expect(t.calls).toHaveLength(0);
+      expect(
+        (await t.run("whoami", "--profile", environment, "--json")).code,
+      ).toBe(0);
+      expect(new Headers(t.calls[0]?.init.headers).get("Authorization")).toBe(
+        `Bearer ${apiKey}`,
+      );
+    });
+
+    it.each([
+      { profile: environment, saved: true },
+      { profile: other, saved: false },
+    ])(
+      "loginの応答のキーは $profile プロファイルで保存=$saved",
+      async ({ profile, saved }) => {
+        const t = cli(({ path }) => {
+          if (path.endsWith("/cli/device-codes"))
+            return json(deviceCodeFor(profile));
+          // サーバーの environment はプロファイルに合わせ、キーの形だけで判定させる。
+          if (path.endsWith("/cli/tokens"))
+            return json({
+              ...token,
+              api_key: apiKey,
+              environment: profile,
+            });
+          if (path.endsWith("/cli/logout"))
+            return new Response(null, { status: 204 });
+          return json({}, 404);
+        });
+        await t.run("login", "--profile", profile, "--json");
+        const { code } = await t.run(
+          "login",
+          "--complete",
+          "--profile",
+          profile,
+          "--json",
+        );
+        const stored = await createStore({
+          XDG_CONFIG_HOME: home,
+        }).loadCredential(profile);
+        if (saved) {
+          expect(code).toBe(0);
+          expect(stored?.api_key).toBe(apiKey);
+        } else {
+          expect(code).toBe(2);
+          expect(t.parsed().error.code).toBe("environment_mismatch");
+          expect(stored).toBeUndefined();
+        }
+      },
+    );
+  });
 
   it("固定の接続先でログインし、environmentがsandboxなら保存する", async () => {
     const t = cli(({ path }) => {
@@ -813,8 +956,8 @@ describe("認証とエラーの案内", () => {
     });
   });
   it("COZENI_API_KEYがあれば、壊れた保存ファイルを読まずに使う", async () => {
-    await mkdir(join(home, "cozeni"), { recursive: true, mode: 0o700 });
-    await writeFile(join(home, "cozeni", "credentials.json"), "{", {
+    await mkdir(join(home, "kuzila"), { recursive: true, mode: 0o700 });
+    await writeFile(join(home, "kuzila", "credentials.json"), "{", {
       mode: 0o644,
     });
     const t = cli(() => json(account), {
@@ -825,6 +968,28 @@ describe("認証とエラーの案内", () => {
       "Bearer cozeni_env_secret",
     );
   });
+  it.each([
+    ["新だけ", { KUZILA_API_KEY: "new" }, "new"],
+    ["旧だけ", { COZENI_API_KEY: "old" }, "old"],
+    ["両方なら新", { KUZILA_API_KEY: "new", COZENI_API_KEY: "old" }, "new"],
+    ["新が空なら旧", { KUZILA_API_KEY: "", COZENI_API_KEY: "old" }, "old"],
+  ])("環境変数のキー：%s", async (_, env, used) => {
+    const t = cli(() => json(account), { env });
+    expect((await t.run("whoami", "--json")).code).toBe(0);
+    expect(t.calls[0]?.headers.get("Authorization")).toBe(`Bearer ${used}`);
+  });
+  it.each([
+    ["新だけ", { KUZILA_API_ORIGIN: "https://api-sandbox.kuzila.jp" }],
+    ["旧だけ", { COZENI_API_ORIGIN: "https://api-sandbox.kuzila.jp" }],
+  ])(
+    "接続先の指定が固定プロファイルと違えば、使った側の名前で案内する：%s",
+    async (_, env) => {
+      const t = cli(() => json(account), { env });
+      expect((await t.run("whoami", "--json")).code).toBe(2);
+      expect(t.parsed().error.hint).toContain(Object.keys(env)[0]);
+      expect(t.calls).toHaveLength(0);
+    },
+  );
   it("未ログインなら終了コード3", async () => {
     const t = cli(() => json(account));
     expect((await t.run("whoami", "--json")).code).toBe(3);
@@ -967,7 +1132,7 @@ describe("products", () => {
   const idemFiles = async () =>
     (
       await import("node:fs/promises").then((fs) =>
-        fs.readdir(join(home, "cozeni", "pending")).catch(() => []),
+        fs.readdir(join(home, "kuzila", "pending")).catch(() => []),
       )
     ).filter((name) => name.startsWith("idem-"));
   it("--yesで作成し、標準リンクを返す。冪等キーは成功後も残す", async () => {
@@ -1273,7 +1438,7 @@ describe("products", () => {
       const post = t.calls.find((call) => call.method === "POST");
       expect(post?.headers.get("Idempotency-Key")).toBe("fixed-key-0001");
     });
-    it("作成の next_step は開発者設定のURLと COZENI_API_KEY を含み、キーの値を含まない", async () => {
+    it("作成の next_step は開発者設定のURLと KUZILA_API_KEY を含み、キーの値を含まない", async () => {
       await saveLogin();
       const t = cli(featureServer());
       await t.run(...featureArgs, "--yes", "--json");
@@ -1281,14 +1446,15 @@ describe("products", () => {
       expect(step).toContain(`${APP}/settings/developer`);
       expect(step).toContain("購入画面を作る");
       expect(step).toContain("購入者の機能フラグを確かめる");
-      expect(step).toContain("COZENI_API_KEY");
+      expect(step).toContain("KUZILA_API_KEY");
       expect(step).not.toContain("COZENI_ENVIRONMENT");
+      expect(step).not.toContain("KUZILA_ENVIRONMENT");
       expect(step).not.toContain(token.api_key);
       expect(checkout.url).toBe(link.url);
       const human = await cli(featureServer()).run(...featureArgs, "--yes");
       expect(human.out).toContain("購入ボタンには使わず");
     });
-    it("サンドボックスでは next_step に COZENI_ENVIRONMENT=sandbox も案内する", async () => {
+    it("サンドボックスでは next_step に KUZILA_ENVIRONMENT=sandbox も案内する", async () => {
       await saveLogin();
       const t = cli(
         featureServer({
@@ -1298,7 +1464,7 @@ describe("products", () => {
       // サンドボックスかどうかは、接続先のAPIが返す environment で決める。
       const result = await t.run(...featureArgs, "--yes", "--json");
       expect(result.code).toBe(0);
-      expect(t.parsed().data.next_step).toContain("COZENI_ENVIRONMENT=sandbox");
+      expect(t.parsed().data.next_step).toContain("KUZILA_ENVIRONMENT=sandbox");
     });
   });
   it("アーカイブ済みや内容の違う商品は重複とみなさない", async () => {
@@ -1808,7 +1974,7 @@ describe("loginの冪等化とクリエイターの照合", () => {
       await createStore({ XDG_CONFIG_HOME: home }).loadCredential("production"),
     ).toBeUndefined();
     await expect(
-      lstat(join(home, "cozeni", "pending", "login-production.json")),
+      lstat(join(home, "kuzila", "pending", "login-production.json")),
     ).rejects.toThrow();
   });
   it("--completeで期待どおりなら保存し、次にstatusを案内する", async () => {

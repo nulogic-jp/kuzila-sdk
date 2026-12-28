@@ -1,21 +1,8 @@
 {
   "generatedBy": "bun run brand:ledger",
   "files": {
-    ".gitignore": {
-      "display": 1
-    },
-    "README.md": {
-      "legacy": 4,
-      "display": 2
-    },
-    "SECURITY.md": {
-      "legacy": 2
-    },
-    "examples/javascript-server/web-handler.mjs": {
-      "display": 2
-    },
-    "examples/javascript-server/web-handler.test.mjs": {
-      "display": 2
+    "MIGRATION.md": {
+      "display": 4
     },
     "reserved/cozeni/README.md": {
       "legacy": 3
@@ -29,14 +16,15 @@
     "scripts/check-brand.ts": {
       "domain": 1,
       "legacy": 2,
-      "display": 17
+      "display": 20
     },
     "scripts/forbidden-content.mjs": {
       "domain": 1,
-      "display": 3
+      "legacy": 1,
+      "display": 2
     },
     "scripts/verify-next-runtime.mjs": {
-      "display": 1
+      "legacy": 2
     },
     "scripts/verify-package.mjs": {
       "legacy": 1,
@@ -46,7 +34,10 @@
       "legacy": 1
     },
     "skills/kuzila-setup/SKILL.md": {
-      "legacy": 3
+      "legacy": 5
+    },
+    "src/cli/init.ts": {
+      "legacy": 1
     },
     "src/cli/invocation.ts": {
       "display": 2
@@ -62,17 +53,17 @@
     },
     "tests/check-brand.test.ts": {
       "domain": 4,
-      "legacy": 3,
-      "display": 10
+      "legacy": 4,
+      "display": 14
     },
     "tests/cli-init.test.ts": {
       "display": 1
     },
-    "tests/cli-store.test.ts": {
-      "display": 5
+    "tests/cli-sandbox-flow.test.ts": {
+      "display": 1
     },
     "tests/cli.test.ts": {
-      "domain": 3,
+      "domain": 2,
       "legacy": 3
     },
     "tests/fixtures/README.md": {

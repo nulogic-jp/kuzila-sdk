@@ -148,15 +148,15 @@ describe("init", () => {
     expect(await files(join(project, ".agents/skills/kuzila-setup"))).toEqual(
       await files(skillSource.pathname.replace(/\/$/, "")),
     );
-    expect(await mode(join(home, "cozeni"))).toBe(0o700);
-    expect(await mode(join(home, "cozeni", "config.json"))).toBe(0o600);
+    expect(await mode(join(home, "kuzila"))).toBe(0o700);
+    expect(await mode(join(home, "kuzila", "config.json"))).toBe(0o600);
     expect(await createStore({ XDG_CONFIG_HOME: home }).loadConfig()).toEqual({
       version: 1,
       default_profile: "production",
       profiles: { production: { expected_creator_id: "cre_abc" } },
     });
     // credentials.json には触れない。
-    expect(await readdir(join(home, "cozeni"))).toEqual(["config.json"]);
+    expect(await readdir(join(home, "kuzila"))).toEqual(["config.json"]);
   });
   it("--profileを省略した本番の管理画面のプロンプトは、本番のIDを期待値にして既定をsandboxにする", async () => {
     const t = cli();
@@ -312,7 +312,7 @@ describe("init", () => {
     expect(code).toBe(2);
     expect(t.parsed().error.code).toBe("invalid_input");
     expect(t.runCommand).not.toHaveBeenCalled();
-    await expect(lstat(join(home, "cozeni"))).rejects.toThrow();
+    await expect(lstat(join(home, "kuzila"))).rejects.toThrow();
   });
   it("同じ版が依存に入っていれば入れ直さない", async () => {
     const t = cli();
@@ -692,7 +692,7 @@ describe("init", () => {
       expect(t.parsed().error.code).toBe("unsafe_path");
       expect(await readdir(outside)).toEqual([]);
       await expect(
-        lstat(join(home, "cozeni", "config.json")),
+        lstat(join(home, "kuzila", "config.json")),
       ).rejects.toThrow();
     },
   );

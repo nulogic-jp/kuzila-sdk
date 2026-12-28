@@ -9,25 +9,25 @@ Kuzila から戻ったときの `cozeni_code` の交換と、無限リダイレ�
 - **Next.js 16**：プロジェクト直下（`src/` があればその中）に `proxy.ts` を作る。
 
   ```ts
-  export { cozeniProxy as proxy } from "@nulogic/kuzila-sdk/next";
+  export { kuzilaProxy as proxy } from "@nulogic/kuzila-sdk/next";
 
   export const config = {
     matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
   };
   ```
 
-- **Next.js 15**：同じ場所の `middleware.ts` に `export { cozeniProxy as middleware } from "@nulogic/kuzila-sdk/next";` と書く（`config` は同じ）。
+- **Next.js 15**：同じ場所の `middleware.ts` に `export { kuzilaProxy as middleware } from "@nulogic/kuzila-sdk/next";` と書く（`config` は同じ）。
 - `matcher` には、商品の `access_url`（購入後に表示するページ）を必ず含める。
 - **既存の middleware / proxy がある場合**は置き換えない。既存の関数の先頭と最後に次を組み込む。
 
   ```ts
-  import { clearCozeniHandoff, handleCozeniHandoff } from "@nulogic/kuzila-sdk/next";
+  import { clearKuzilaHandoff, handleKuzilaHandoff } from "@nulogic/kuzila-sdk/next";
 
   export async function proxy(request: NextRequest) {
-    const handoff = await handleCozeniHandoff(request);
+    const handoff = await handleKuzilaHandoff(request);
     if (handoff) return handoff;
     const response = /* 既存の処理 */ NextResponse.next();
-    return clearCozeniHandoff(request, response);
+    return clearKuzilaHandoff(request, response);
   }
   ```
 
@@ -102,12 +102,12 @@ export function GET() {
 
 | 変数 | 必要か |
 |---|---|
-| `COZENI_SITE_ORIGIN` | **購入者限定ページのとき必要**（機能フラグでは使わない）。自サイトのオリジン（ローカルと本番で値が違う）。`Host` ヘッダーから推測しない |
-| `COZENI_ENVIRONMENT` | サンドボックスにつなぐときだけ `sandbox`（`status` の `data.environment` が `sandbox`）。本番では設定しない |
-| `COZENI_API_ORIGIN` | 不要（既定が本番）。Kuzila を手元で動かす開発時だけ |
-| `COZENI_API_KEY` | 機能フラグのときだけ必要（下の「7. 機能フラグ」）。購入者限定ページでは使わない |
+| `KUZILA_SITE_ORIGIN` | **購入者限定ページのとき必要**（機能フラグでは使わない）。自サイトのオリジン（ローカルと本番で値が違う）。`Host` ヘッダーから推測しない |
+| `KUZILA_ENVIRONMENT` | サンドボックスにつなぐときだけ `sandbox`（`status` の `data.environment` が `sandbox`）。本番では設定しない |
+| `KUZILA_API_ORIGIN` | 不要（既定が本番）。Kuzila を手元で動かす開発時だけ |
+| `KUZILA_API_KEY` | 機能フラグのときだけ必要（下の「7. 機能フラグ」）。購入者限定ページでは使わない |
 
-Next.js 15 の middleware は、リダイレクト先のループバックのホスト名（`127.0.0.1`）を `localhost` に書き換える。15 のローカル開発では `COZENI_SITE_ORIGIN` とブラウザで開くURLを `localhost` に揃える（`127.0.0.1` だと購入者の Cookie が届かない）。
+Next.js 15 の middleware は、リダイレクト先のループバックのホスト名（`127.0.0.1`）を `localhost` に書き換える。15 のローカル開発では `KUZILA_SITE_ORIGIN` とブラウザで開くURLを `localhost` に揃える（`127.0.0.1` だと購入者の Cookie が届かない）。
 
 ## 7. 機能フラグ
 
@@ -116,9 +116,9 @@ Next.js 15 の middleware は、リダイレクト先のループバックのホ
 アプリの機能を、機能フラグの商品（`access_type: "feature"`）を購入した人だけに開く。`createCheckout`・`hasFeatureFlag` などは `@nulogic/kuzila-sdk/next` の関数で、**サーバー（Route Handler・Server Action・Server Component）だけで**呼ぶ。完全な説明は SDK の README の「機能フラグ」。
 
 1. **前提を確かめる**：アプリにログインがあり、ログインのメールアドレスの本人確認が済んでいること。どちらかが無ければ組み込まず、理由を利用者に伝えて購入者限定ページにする。
-2. **キーの発行を頼む**：利用者に、管理画面の **設定 → 開発者** で、権限「購入画面を作る」と「購入者の機能フラグを確かめる」の API キーを発行してもらい、サーバーの環境変数 `COZENI_API_KEY` に入れてもらう（手元の開発は `.env.local`、本番は本番の環境変数）。
+2. **キーの発行を頼む**：利用者に、管理画面の **設定 → 開発者** で、権限「購入画面を作る」と「購入者の機能フラグを確かめる」の API キーを発行してもらい、サーバーの環境変数 `KUZILA_API_KEY` に入れてもらう（手元の開発は `.env.local`、本番は本番の環境変数）。
    - キーの値を読まない・表示しない・コミットしない。`NEXT_PUBLIC_` で始まる環境変数にしない（ブラウザに渡る）。`.env.local` などが `.gitignore` に入っていることを確かめる。
-   - サンドボックスのキー（`cozeni_sk_sandbox_` で始まる）なら、`COZENI_API_KEY` と同じ場所に `COZENI_ENVIRONMENT=sandbox` も入れてもらう。
+   - サンドボックスのキー（`kuzila_sk_sandbox_` か、旧い `cozeni_sk_sandbox_` で始まる）なら、`KUZILA_API_KEY` と同じ場所に `KUZILA_ENVIRONMENT=sandbox` も入れてもらう。
 3. **購入ボタン**：サーバーで `createCheckout` を呼び、返った `url` へ移す。`already_purchased`（409）は購入済みとして扱う。
 
    ```ts
@@ -154,4 +154,4 @@ Next.js 15 の middleware は、リダイレクト先のループバックのホ
 
 ## 以前の版（0.3系）で導入したサイト
 
-`COZENI_PRODUCT_ID` などの環境変数と `requireEntitlement({ apiOrigin, productId, haltRedirect })`、handoff の Route Handler はそのまま動く。移行は必須ではない。移行する場合は、handoff と Cookie 消去のルート・ページ内の `cozeni_code` 転送と印の処理を削除し、上の 1〜4 に置き換える。
+`COZENI_PRODUCT_ID` などの環境変数と `requireEntitlement({ apiOrigin, productId, haltRedirect })`、handoff の Route Handler はそのまま動く。移行は必須ではない。移行する場合は、handoff と Cookie 消去のルート・ページ内の `cozeni_code` 転送と印の処理を削除し、上の 1〜4 に置き換える。 <!-- brand-keep: 0.3系のサイトが使っていた変数名 -->

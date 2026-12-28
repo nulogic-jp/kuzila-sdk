@@ -34,7 +34,7 @@ beforeEach(() => {
   state.cookies.clear();
   state.cookies.set("cozeni_customer", "valid.token.jwt");
   redirectMock.mockClear();
-  vi.stubEnv("COZENI_SITE_ORIGIN", "https://creator.example");
+  vi.stubEnv("KUZILA_SITE_ORIGIN", "https://creator.example");
 });
 afterEach(() => {
   vi.unstubAllGlobals();

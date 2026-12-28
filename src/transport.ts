@@ -47,7 +47,7 @@ const knownCodes = new Set([
   "access_denied",
   "expired_token",
 ]);
-export class CozeniError extends Error {
+export class KuzilaError extends Error {
   readonly status: number;
   readonly code: string;
   readonly requestId?: string;
@@ -61,15 +61,47 @@ export class CozeniError extends Error {
     super(
       "Kuzilaへの要求を完了できませんでした。codeとstatusを確認してください。",
     );
-    this.name = "CozeniError";
+    this.name = "KuzilaError";
     this.code = knownCodes.has(code) ? code : "invalid_response";
     this.status = status;
     this.requestId = requestId;
     this.retryAfterSeconds = retryAfterSeconds;
   }
 }
+/** @deprecated KuzilaError を使ってください（同じクラスです）。 */
+export const CozeniError = KuzilaError;
+/** @deprecated KuzilaError を使ってください（同じ型です）。 */
+export type CozeniError = KuzilaError;
+
+/**
+ * 環境変数の値を選ぶ。新しい名前の値が trim 後に空でなければそれ、そうでなければ旧名の値。
+ * 両方あれば新しい名前が勝つ。どちらも空なら undefined。
+ */
+export function pickEnv(
+  current: string | undefined,
+  legacy: string | undefined,
+): string | undefined {
+  return current?.trim() || legacy?.trim() || undefined;
+}
+
+/**
+ * 案内で名指しする環境変数の名前。値が入っている側の名前を出す。
+ * 両方に入っていれば、片方だけ外しても直らないので両方を出す。どちらも無ければ新しい名前。
+ */
+export function envNames(
+  name: string,
+  current: string | undefined,
+  legacy: string | undefined,
+): string {
+  const names = [
+    ...(current?.trim() ? [`KUZILA_${name}`] : []),
+    ...(legacy?.trim() ? [`COZENI_${name}`] : []),
+  ];
+  return names.join(" と ") || `KUZILA_${name}`;
+}
+
 function serverOnly() {
-  if (typeof window !== "undefined") throw new CozeniError("invalid_input");
+  if (typeof window !== "undefined") throw new KuzilaError("invalid_input");
 }
 export function isLoopback(url: URL): boolean {
   return ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
@@ -79,7 +111,7 @@ export function origin(value: string): URL {
   try {
     url = new URL(value);
   } catch {
-    throw new CozeniError("invalid_input");
+    throw new KuzilaError("invalid_input");
   }
   if (
     (url.protocol !== "https:" &&
@@ -90,7 +122,7 @@ export function origin(value: string): URL {
     url.search ||
     url.hash
   )
-    throw new CozeniError("invalid_input");
+    throw new KuzilaError("invalid_input");
   return url;
 }
 /** 環境ごとの既知のAPIオリジン。 */
@@ -107,7 +139,7 @@ export const CHECKOUT_ORIGINS = {
 
 /**
  * 旧ドメインのオリジンと、それに当たる新ドメインのオリジン。
- * 旧ドメインの値が残った設定（COZENI_API_ORIGIN）や、旧版のCLIが保存したログイン情報を
+ * 旧ドメインの値が残った設定（API_ORIGIN の環境変数）や、旧版のCLIが保存して引っ越してきたログイン情報を
  * 新ドメインとして扱い、SDKを上げただけで止まらないようにする。旧ホストは移行期間も応答するが、新しい版は新ホストへ送る。
  */
 const LEGACY_ORIGINS: Readonly<Record<string, string>> = {
@@ -127,19 +159,8 @@ export function canonicalOrigin(value: string): string {
 }
 
 /**
- * 新ドメインのオリジンなら、それに当たる旧ドメインのオリジンを返す。それ以外はそのまま返す。
- * CLIの保存ファイルは旧版と共有するため、移行期間は旧ドメインの値で書き、旧版のCLIも同じログインを
- * 使えるようにする（旧版は接続先が旧ドメインと完全一致しないと止まる）。読むときは canonicalOrigin で新ドメインに戻す。
- */
-export function legacyOrigin(value: string): string {
-  for (const [legacy, current] of Object.entries(LEGACY_ORIGINS))
-    if (current === value) return legacy;
-  return value;
-}
-
-/**
  * 解決済みのAPIオリジンが既知の環境のものなら、その環境の購入者面のオリジンを返す。
- * 開発用の独自のオリジン（COZENI_API_ORIGIN など）では分からないので undefined。
+ * 開発用の独自のオリジン（KUZILA_API_ORIGIN など）では分からないので undefined。
  */
 export function knownCheckoutOrigin(apiOrigin: string): string | undefined {
   for (const environment of Object.keys(API_ORIGINS) as Environment[])
@@ -163,11 +184,11 @@ export function resolveApiOrigin(options: {
 }): string {
   const { environment } = options;
   if (environment !== undefined && !isEnvironment(environment))
-    throw new CozeniError("invalid_input");
+    throw new KuzilaError("invalid_input");
   const known = environment ? API_ORIGINS[environment] : undefined;
   if (options.apiOrigin === undefined) return known ?? API_ORIGINS.production;
   const given = canonicalOrigin(origin(options.apiOrigin).origin);
-  if (known && given !== known) throw new CozeniError("invalid_input");
+  if (known && given !== known) throw new KuzilaError("invalid_input");
   return given;
 }
 export function record(value: unknown): value is Record<string, unknown> {
@@ -184,7 +205,7 @@ export function transport(options: ClientOptions, apiKey?: string): Send {
   const base = resolveApiOrigin(options);
   const timeoutMs = options.timeoutMs ?? 10000;
   if (!Number.isFinite(timeoutMs) || timeoutMs < 1 || timeoutMs > 120000)
-    throw new CozeniError("invalid_input");
+    throw new KuzilaError("invalid_input");
   const request = options.fetch ?? globalThis.fetch;
   return async (path, method, body, extra) => {
     const controller = new AbortController();
@@ -211,20 +232,20 @@ export function transport(options: ClientOptions, apiKey?: string): Send {
         response.type === "opaqueredirect" ||
         (response.status >= 300 && response.status < 400)
       )
-        throw new CozeniError("unexpected_redirect", response.status);
+        throw new KuzilaError("unexpected_redirect", response.status);
       // 本文を持たない成功応答（204）は、呼び出し側が本文を要求するかで判断する。
       if (response.status === 204) return { response, data: null };
       let data: unknown;
       try {
         data = await response.json();
       } catch {
-        throw new CozeniError("invalid_response", response.status);
+        throw new KuzilaError("invalid_response", response.status);
       }
       return { response, data };
     } catch (error) {
-      if (error instanceof CozeniError) throw error;
+      if (error instanceof KuzilaError) throw error;
       // fetchの例外やURLを保持しない。コード・JWT・APIキーのログ混入を防ぐ。
-      throw new CozeniError(
+      throw new KuzilaError(
         controller.signal.aborted ? "timeout" : "network_error",
       );
     } finally {
@@ -232,7 +253,7 @@ export function transport(options: ClientOptions, apiKey?: string): Send {
     }
   };
 }
-export function failure(response: Response, data: unknown): CozeniError {
+export function failure(response: Response, data: unknown): KuzilaError {
   // 外部APIの`{error: {code, request_id}}`に加え、RFC 8628の`{error: "<code>"}`も受ける。
   const error = record(data) && record(data.error) ? data.error : {};
   const code =
@@ -247,7 +268,7 @@ export function failure(response: Response, data: unknown): CozeniError {
       ? error.request_id
       : undefined;
   const retry = response.headers.get("Retry-After");
-  return new CozeniError(
+  return new KuzilaError(
     code,
     response.status,
     requestId,

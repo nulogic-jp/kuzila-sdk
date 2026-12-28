@@ -1,8 +1,8 @@
 import {
-  CozeniError,
   createCustomerClient,
   customerCookie,
   enterRedirectResponse,
+  KuzilaError,
   trustedSiteUrl,
 } from "@nulogic/kuzila-sdk";
 
@@ -61,7 +61,10 @@ function deniedResponse(entitlement, asJson = false) {
     `<!doctype html><html lang="ja"><meta charset="utf-8"><title>アクセス拒否</title><main><h1>コンテンツを表示できません</h1><p>${message}</p></main>`,
     {
       status,
-      headers: { ...privateHeaders, "Content-Type": "text/html; charset=utf-8" },
+      headers: {
+        ...privateHeaders,
+        "Content-Type": "text/html; charset=utf-8",
+      },
     },
   );
 }
@@ -71,29 +74,28 @@ function deniedResponse(entitlement, asJson = false) {
  * APIキーは不要で、購入者CookieだけをKuzilaへ転送する。
  */
 export function createWebHandler(config, dependencies = {}) {
-  // 接続先はCOZENI_ENVIRONMENT（production / sandbox）で選ぶ。どちらも無ければ本番。
-  // COZENI_API_ORIGINはKuzilaを手元で動かす開発時だけ指定する。
+  // 接続先はKUZILA_ENVIRONMENT（production / sandbox）で選ぶ。どちらも無ければ本番。
+  // KUZILA_API_ORIGINはKuzilaを手元で動かす開発時だけ指定する。
   const apiOrigin = config.apiOrigin || undefined;
   const environment = config.environment || undefined;
-  const siteOrigin = required(config.siteOrigin, "COZENI_SITE_ORIGIN");
-  const productId = required(config.productId, "COZENI_PRODUCT_ID");
+  const siteOrigin = required(config.siteOrigin, "KUZILA_SITE_ORIGIN");
+  const productId = required(config.productId, "KUZILA_PRODUCT_ID");
   const checkoutUrl = (() => {
-    const url = new URL(required(config.checkoutUrl, "COZENI_CHECKOUT_URL"));
+    const url = new URL(required(config.checkoutUrl, "KUZILA_CHECKOUT_URL"));
     if (
       !["http:", "https:"].includes(url.protocol) ||
       url.username ||
       url.password
     ) {
-      throw new Error("サーバー設定 COZENI_CHECKOUT_URL が不正です。");
+      throw new Error("サーバー設定 KUZILA_CHECKOUT_URL が不正です。");
     }
     return url.href;
   })();
   const protectedContent = required(
     config.protectedContent,
-    "COZENI_PROTECTED_CONTENT",
+    "KUZILA_PROTECTED_CONTENT",
   );
   const membersUrl = trustedSiteUrl(siteOrigin, "/members");
-  const handoffUrl = trustedSiteUrl(siteOrigin, "/cozeni/handoff");
   const customer =
     dependencies.customerClient ??
     createCustomerClient({
@@ -101,10 +103,24 @@ export function createWebHandler(config, dependencies = {}) {
       environment,
       timeoutMs: config.timeoutMs ?? 3000,
     });
-  const reportError = dependencies.reportError ?? ((operation) => {
-    // コード、Cookie、例外本文、設定値はログへ含めない。
-    console.error("[kuzila] サーバー処理エラー", { operation });
-  });
+  const reportError =
+    dependencies.reportError ??
+    ((operation) => {
+      // コード、Cookie、例外本文、設定値はログへ含めない。
+      console.error("[kuzila] サーバー処理エラー", { operation });
+    });
+
+  // コード交換の結果を次の1回の要求へ伝える、秘密を含まない印。
+  function handoffMark(value, maxAge) {
+    const secure = membersUrl.protocol === "https:" ? "; Secure" : "";
+    return `cozeni_handoff=${value}; Path=/; Max-Age=${maxAge}; HttpOnly; SameSite=Lax${secure}`;
+  }
+
+  function hasHandoffMark(request) {
+    return /(?:^|;\s*)cozeni_handoff=[^;\s]/.test(
+      request.headers.get("Cookie") ?? "",
+    );
+  }
 
   async function entitlement(request) {
     try {
@@ -130,41 +146,25 @@ export function createWebHandler(config, dependencies = {}) {
   }
 
   async function members(request, requestUrl) {
-    const codes = requestUrl.searchParams.getAll("cozeni_code");
-    if (codes.length > 0) {
-      const valid = codes.length === 1 && Boolean(codes[0]);
-      const target = new URL(valid ? handoffUrl : membersUrl);
-      if (valid) {
-        target.searchParams.set("cozeni_code", codes[0]);
-      } else {
-        target.searchParams.set("cozeni_error", "invalid_code");
-      }
-      return new Response(null, {
-        status: 303,
-        headers: { ...privateHeaders, Location: target.href },
-      });
-    }
+    // 限定ページのURLのまま交換し、コードを除いた同じURLへ戻す。
+    // 別のURLを挟むと `kuzila test-purchase` の入場確認が通らない。
+    if (requestUrl.searchParams.has("cozeni_code")) return handoff(requestUrl);
 
-    // ハンドオフのコード交換直後（cozeni_handoff付き＝成功直後、または
-    // cozeni_error付き＝交換失敗）は、enter_urlがあっても再リダイレクトせず、
-    // 拒否画面に留める（無限リダイレクトの回避）。
-    const haltRedirect =
-      requestUrl.searchParams.has("cozeni_error") ||
-      requestUrl.searchParams.has("cozeni_handoff");
+    // コード交換の直後は、enter_urlがあっても再リダイレクトせず拒否画面に留める
+    // （無限リダイレクトの回避）。印は1回だけ使い、この応答で消す。
+    const haltRedirect = hasHandoffMark(request);
+    const response = await membersPage(request, haltRedirect);
+    if (haltRedirect) response.headers.append("Set-Cookie", handoffMark("", 0));
+    return response;
+  }
+
+  async function membersPage(request, haltRedirect) {
     const result = await entitlement(request);
     if (!result.entitled) {
       const redirectResponse = haltRedirect
         ? undefined
         : enterRedirectResponse(result, productId);
       return redirectResponse ?? deniedResponse(result);
-    }
-    // ここに到達したら権利がある。ハンドオフ成功直後・交換失敗の印が
-    // 付いていれば、両方を外したクリーンなURLへ正規化する（アドレスバーに残さない）。
-    if (haltRedirect) {
-      return new Response(null, {
-        status: 303,
-        headers: { ...privateHeaders, Location: membersUrl.href },
-      });
     }
     return new Response(
       `<!doctype html><html lang="ja"><meta charset="utf-8"><title>購入者限定</title><main><h1>購入者限定ページ</h1><p>${escapeHtml(protectedContent)}</p></main>`,
@@ -188,30 +188,27 @@ export function createWebHandler(config, dependencies = {}) {
   }
 
   async function handoff(requestUrl) {
-    const headers = new Headers(privateHeaders);
+    // 戻り先は信頼済みのsite originから作り、cozeni_code以外のクエリは残す。
+    const target = new URL(membersUrl);
+    target.search = requestUrl.search;
+    target.searchParams.delete("cozeni_code");
+    const headers = new Headers({ ...privateHeaders, Location: target.href });
     const codes = requestUrl.searchParams.getAll("cozeni_code");
+    let mark = "ok";
     try {
       if (codes.length !== 1 || !codes[0]) {
-        throw new CozeniError("invalid_code", 400);
+        throw new KuzilaError("invalid_code", 400);
       }
       const { token } = await customer.exchangeHandoff(codes[0]);
-      headers.set("Set-Cookie", customerCookie(token, membersUrl.origin));
-      const target = new URL(membersUrl);
-      // ハンドオフ成功直後を示す秘密を含まない印。members()はこれか
-      // cozeni_errorがあれば再リダイレクトを止める（無限リダイレクトの回避）。
-      target.searchParams.set("cozeni_handoff", "1");
-      headers.set("Location", target.href);
+      headers.append("Set-Cookie", customerCookie(token, membersUrl.origin));
     } catch (error) {
-      const invalid = error instanceof CozeniError && error.code === "invalid_code";
+      const invalid =
+        error instanceof KuzilaError && error.code === "invalid_code";
       if (!invalid) reportError("購入者コード交換");
-      const target = new URL(membersUrl);
-      target.searchParams.set(
-        "cozeni_error",
-        invalid ? "invalid_code" : "unavailable",
-      );
-      headers.set("Location", target.href);
+      mark = invalid ? "invalid_code" : "unavailable";
     }
-    // 単回コードは必ずURLから除去し、交換失敗時も既存Cookieは消さない。
+    headers.append("Set-Cookie", handoffMark(mark, 60));
+    // 単回コードは必ずURLから除去し、交換失敗時も既存の購入者Cookieは消さない。
     return new Response(null, { status: 303, headers });
   }
 
@@ -234,9 +231,6 @@ export function createWebHandler(config, dependencies = {}) {
     }
     if (requestUrl.pathname === "/api/protected") {
       return protectedApi(request);
-    }
-    if (requestUrl.pathname === "/cozeni/handoff") {
-      return handoff(requestUrl);
     }
     return new Response("Not Found", { status: 404 });
   };

@@ -33,8 +33,11 @@ export function createNodeServer(config, dependencies) {
       const response = await handle(request);
       const headers = {};
       response.headers.forEach((value, name) => {
-        headers[name] = value;
+        if (name !== "set-cookie") headers[name] = value;
       });
+      // Set-Cookieは複数付くことがあるため、まとめずに配列で渡す。
+      const cookies = response.headers.getSetCookie();
+      if (cookies.length > 0) headers["set-cookie"] = cookies;
       outgoing.writeHead(response.status, headers);
       outgoing.end(Buffer.from(await response.arrayBuffer()));
     } catch {
@@ -50,12 +53,12 @@ export function createNodeServer(config, dependencies) {
 
 function environmentConfig() {
   return {
-    environment: process.env.COZENI_ENVIRONMENT,
-    apiOrigin: process.env.COZENI_API_ORIGIN,
-    siteOrigin: process.env.COZENI_SITE_ORIGIN,
-    productId: process.env.COZENI_PRODUCT_ID,
-    checkoutUrl: process.env.COZENI_CHECKOUT_URL,
-    protectedContent: process.env.COZENI_PROTECTED_CONTENT,
+    environment: process.env.KUZILA_ENVIRONMENT,
+    apiOrigin: process.env.KUZILA_API_ORIGIN,
+    siteOrigin: process.env.KUZILA_SITE_ORIGIN,
+    productId: process.env.KUZILA_PRODUCT_ID,
+    checkoutUrl: process.env.KUZILA_CHECKOUT_URL,
+    protectedContent: process.env.KUZILA_PROTECTED_CONTENT,
   };
 }
 

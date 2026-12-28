@@ -5,6 +5,7 @@ import {
   diffLedger,
   findFinalBlockers,
   findIncreases,
+  findLegacyInDocuments,
   findMissingKeepTokens,
   KEEP_TOKENS,
 } from "../scripts/check-brand";
@@ -85,7 +86,7 @@ describe("findFinalBlockers", () => {
 
 describe("findMissingKeepTokens", () => {
   const special: Record<string, { file: string; text: string }> = {
-    "保存先のディレクトリ名 cozeni": {
+    "旧の保存先のディレクトリ名 cozeni": {
       file: "src/cli/store.ts",
       text: 'return join(base, "cozeni");',
     },
@@ -94,14 +95,52 @@ describe("findMissingKeepTokens", () => {
       text: '"bin": { "cozeni": "dist/cli/main.js" }',
     },
   };
+  special.cozeni_sk_ = {
+    file: "src/cli/api.ts",
+    text: "/^cozeni_sk_[0-9a-f]{64}$/",
+  };
+  special.cozeni_sk_sandbox_ = {
+    file: "src/cli/api.ts",
+    text: "/^cozeni_sk_sandbox_[0-9a-f]{64}$/",
+  };
+  for (const name of [
+    "COZENI_API_KEY",
+    "COZENI_ENVIRONMENT",
+    "COZENI_API_ORIGIN",
+    "COZENI_SITE_ORIGIN",
+    "NEXT_PUBLIC_COZENI_API_KEY",
+  ])
+    special[`旧名の予備 ${name}`] = {
+      file: "src/next.ts",
+      text: `process.env.${name};`,
+    };
+  for (const name of ["COZENI_API_KEY", "COZENI_API_ORIGIN"])
+    special[`CLIの旧名の予備 ${name}`] = {
+      file: "src/cli/environment.ts",
+      text: `const x = "${name}";`,
+    };
+  special["別名 CozeniError（値）"] = {
+    file: "src/transport.ts",
+    text: "export const CozeniError = KuzilaError;",
+  };
+  special["別名 CozeniError（型）"] = {
+    file: "src/transport.ts",
+    text: "export type CozeniError = KuzilaError;",
+  };
+  for (const [old, current] of [
+    ["cozeniProxy", "kuzilaProxy"],
+    ["handleCozeniHandoff", "handleKuzilaHandoff"],
+    ["clearCozeniHandoff", "clearKuzilaHandoff"],
+  ])
+    special[`別名 ${old}`] = {
+      file: "src/next.ts",
+      text: `export const ${old} = ${current};`,
+    };
   const all = KEEP_TOKENS.map(
     (name) =>
       special[name] ?? {
         file: "src/a.ts",
-        text:
-          name === "cozeni_sk_"
-            ? "/^cozeni_sk_[0-9a-f]{64}$/"
-            : `const x = "${name}";`,
+        text: `const x = "${name}";`,
       },
   );
 
@@ -111,7 +150,7 @@ describe("findMissingKeepTokens", () => {
         ...all.filter((s) => s.file !== "src/cli/store.ts"),
         { file: "src/cli/store.ts", text: 'return join(base, "kuzila");' },
       ]),
-    ).toEqual(["保存先のディレクトリ名 cozeni"]);
+    ).toEqual(["旧の保存先のディレクトリ名 cozeni"]);
   });
 
   it("一括置換で消えた据え置き識別子を見つける", () => {
@@ -129,6 +168,19 @@ describe("findMissingKeepTokens", () => {
       ),
     ).toEqual(["cozeni_sk_"]);
   });
+
+  it.each(["cozeni_sk_", "cozeni_sk_sandbox_"])(
+    "%s がキーの判定（src/cli/api.ts）から消えたら、他のコードに残っていても見つける",
+    (name) => {
+      expect(
+        findMissingKeepTokens([
+          ...all.filter((s) => s !== special[name]),
+          { file: "src/a.ts", text: special[name]?.text ?? "" },
+          { file: "src/cli/api.ts", text: `// ${name} のキーも判定する` },
+        ]),
+      ).toEqual([name]);
+    },
+  );
 
   it("README・SKILL（Markdown）やテストに残っていても合格にしない", () => {
     expect(
@@ -188,5 +240,47 @@ describe("countBrand の表記ゆれ", () => {
     expect(countBrand("api.cozeni.net // brand-keep: x")).toEqual({
       domain: 1,
     });
+  });
+});
+
+describe("findLegacyInDocuments", () => {
+  const find = (file: string, text: string) =>
+    findLegacyInDocuments([{ file, text }]).map((found) => found.line);
+
+  it.each([
+    "export COZENI_SITE_ORIGIN=x",
+    "catch (e) { if (e instanceof CozeniError) {} }",
+    'export { cozeniProxy as proxy } from "x";',
+    "handleCozeniHandoff(request)",
+    "保存先は ~/.config/cozeni/ です",
+  ])("説明に戻った旧名を見つける: %s", (line) => {
+    expect(find("README.md", line)).toEqual([1]);
+    expect(find("skills/a.md", line)).toEqual([1]);
+  });
+  it.each([
+    "Kuzila（旧 Cozeni）",
+    "旧名の npx cozeni",
+    "`cozeni_sk_` で始まるキー",
+    "cozeni-setup を片付ける",
+    "const cozeni = client;",
+    "Cozeni <!-- brand-keep: 理由を書いても README は不可 -->",
+    "cozeni_customer_id",
+  ])("README は5つの名前のほかを許さない: %s", (line) => {
+    expect(find("README.md", line)).toEqual([1]);
+  });
+  it("README の URL のクエリと Cookie の名前は許す", () => {
+    expect(
+      find(
+        "README.md",
+        "?cozeni_code= cozeni_portal_code cozeni_customer cozeni_handoff cozeni_error",
+      ),
+    ).toEqual([]);
+  });
+  it("skills の brand-keep の行と、説明でないファイルは対象外", () => {
+    expect(
+      find("skills/a.md", "COZENI_API_KEY <!-- brand-keep: 旧名の扱い -->"),
+    ).toEqual([]);
+    expect(find("MIGRATION.md", "COZENI_API_KEY")).toEqual([]);
+    expect(find("src/next.ts", "process.env.COZENI_API_KEY")).toEqual([]);
   });
 });

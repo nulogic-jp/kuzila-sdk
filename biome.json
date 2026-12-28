@@ -5,6 +5,7 @@
       "src/**",
       "tests/**",
       "examples/nextjs/**",
+      "examples/javascript-server/**",
       "!**/.next/**",
       "!**/node_modules/**",
       "!**/next-env.d.ts",

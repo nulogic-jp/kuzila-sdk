@@ -10,7 +10,6 @@ import { redirect } from "next/navigation";
 import { NextResponse } from "next/server";
 import {
   type ClientOptions,
-  CozeniError,
   type CustomerState,
   createCustomerClient,
   createManagementClient,
@@ -18,11 +17,14 @@ import {
   type Entitlement,
   enterRedirectUrl,
   type FeatureFlagMetadata,
+  KuzilaError,
   trustedSiteUrl,
 } from "./index.js";
 import {
   API_ORIGINS,
+  envNames,
   knownCheckoutOrigin,
+  pickEnv,
   resolveApiOrigin,
 } from "./transport.js";
 
@@ -35,7 +37,7 @@ export type {
   Entitlement,
   FeatureFlagMetadata,
 } from "./index.js";
-export { CozeniError, enterRedirectUrl } from "./index.js";
+export { CozeniError, enterRedirectUrl, KuzilaError } from "./index.js";
 
 // 許可以外（拒否・unavailable）のEntitlement。
 export type EntitlementDenied = Exclude<Entitlement, { entitled: true }>;
@@ -85,7 +87,7 @@ export class AccessDenied extends Error {
   }
 }
 
-/** 本番のAPIオリジン。COZENI_ENVIRONMENT=sandbox でサンドボックス、開発時はCOZENI_API_ORIGINで上書きする。 */
+/** 本番のAPIオリジン。KUZILA_ENVIRONMENT=sandbox でサンドボックス、開発時はKUZILA_API_ORIGINで上書きする。 */
 export const DEFAULT_API_ORIGIN = API_ORIGINS.production;
 const HANDOFF_COOKIE = "cozeni_handoff";
 const privateHeaders = {
@@ -95,22 +97,49 @@ const privateHeaders = {
 
 let announced = false;
 
+// 環境変数は旧名（COZENI_）も読む。Next.jsのmiddleware・edgeは動的な参照が効かないことがあるので、
+// process.env.名前 の形で書く。
+const siteOriginEnv = () =>
+  pickEnv(process.env.KUZILA_SITE_ORIGIN, process.env.COZENI_SITE_ORIGIN);
+const siteOriginName = () =>
+  envNames(
+    "SITE_ORIGIN",
+    process.env.KUZILA_SITE_ORIGIN,
+    process.env.COZENI_SITE_ORIGIN,
+  );
+
 /**
- * 接続先を環境変数から決める。COZENI_ENVIRONMENT（production / sandbox）で環境を選び、
- * COZENI_API_ORIGIN があればそのオリジンを使う（両方あって食い違えば設定不備）。
+ * 接続先を環境変数から決める。KUZILA_ENVIRONMENT（production / sandbox）で環境を選び、
+ * KUZILA_API_ORIGIN があればそのオリジンを使う（両方あって食い違えば設定不備）。
  * 設定不備は理由をログに出して undefined を返す。値そのものはログに残さない。
  */
 function apiOrigin(): string | undefined {
-  const environment = process.env.COZENI_ENVIRONMENT?.trim() || undefined;
+  const environment = pickEnv(
+    process.env.KUZILA_ENVIRONMENT,
+    process.env.COZENI_ENVIRONMENT,
+  );
   let result: string;
   try {
     result = resolveApiOrigin({
-      apiOrigin: process.env.COZENI_API_ORIGIN?.trim() || undefined,
+      apiOrigin: pickEnv(
+        process.env.KUZILA_API_ORIGIN,
+        process.env.COZENI_API_ORIGIN,
+      ),
       environment,
     });
   } catch {
+    const environmentName = envNames(
+      "ENVIRONMENT",
+      process.env.KUZILA_ENVIRONMENT,
+      process.env.COZENI_ENVIRONMENT,
+    );
+    const originName = envNames(
+      "API_ORIGIN",
+      process.env.KUZILA_API_ORIGIN,
+      process.env.COZENI_API_ORIGIN,
+    );
     console.error(
-      "[kuzila] COZENI_ENVIRONMENT（production か sandbox）と COZENI_API_ORIGIN を確認してください。両方を設定する場合は、オリジンをその環境のものに合わせます。",
+      `[kuzila] ${environmentName}（production か sandbox）と ${originName} を確認してください。両方を設定する場合は、オリジンをその環境のものに合わせます。`,
     );
     return undefined;
   }
@@ -156,16 +185,16 @@ function markCookie(value: HandoffMark | "", secure: boolean): string {
 
 export interface HandoffOptions
   extends Pick<ClientOptions, "fetch" | "timeoutMs"> {
-  /** 既定はCOZENI_ENVIRONMENT・COZENI_API_ORIGINから決める。無ければ本番。 */
+  /** 既定はKUZILA_ENVIRONMENT・KUZILA_API_ORIGINから決める。無ければ本番。 */
   apiOrigin?: string;
-  /** 既定はCOZENI_SITE_ORIGIN。戻り先はこのオリジンに固定し、Hostヘッダーを信用しない。 */
+  /** 既定はKUZILA_SITE_ORIGIN。戻り先はこのオリジンに固定し、Hostヘッダーを信用しない。 */
   siteOrigin?: string;
 }
 
 /** 印の消去にSecureを付けるか。設定が不正でも印は消すため、受信URLで代用する。 */
 function secureSite(request: Request): boolean {
   try {
-    const configured = process.env.COZENI_SITE_ORIGIN;
+    const configured = siteOriginEnv();
     if (configured)
       return trustedSiteUrl(configured, "/").protocol === "https:";
   } catch {
@@ -181,7 +210,7 @@ function secureSite(request: Request): boolean {
  * `response.cookies` ではなくヘッダーで消すこと。Next.jsはmiddlewareのCookie操作を
  * 同じリクエストにも反映するため、ページから印が見えなくなり停止条件が効かない。
  */
-export function clearCozeniHandoff(
+export function clearKuzilaHandoff(
   request: Request,
   response: Response,
 ): Response {
@@ -207,16 +236,16 @@ export function clearCozeniHandoff(
  * 伝える。`cozeni_code` が無いリクエストではundefinedを返す（既存の処理をそのまま続ける）。
  * 戻り値があれば、middleware / proxyはそれをそのまま返すこと。
  *
- * 次のリクエストで印を消すのは `clearCozeniHandoff()` の役割。
+ * 次のリクエストで印を消すのは `clearKuzilaHandoff()` の役割。
  */
-export async function handleCozeniHandoff(
+export async function handleKuzilaHandoff(
   request: Request,
   options: HandoffOptions = {},
 ): Promise<Response | undefined> {
   const url = new URL(request.url);
   const codes = url.searchParams.getAll("cozeni_code");
   if (codes.length === 0 || request.method !== "GET") return undefined;
-  const configuredSite = options.siteOrigin ?? process.env.COZENI_SITE_ORIGIN;
+  const configuredSite = options.siteOrigin ?? siteOriginEnv();
 
   let target: URL;
   try {
@@ -229,7 +258,7 @@ export async function handleCozeniHandoff(
     target.search = search.size > 0 ? `?${search}` : "";
   } catch {
     // 戻り先を安全に決められないので、コードを交換しない（ログに値を残さない）。
-    console.error("[kuzila] COZENI_SITE_ORIGIN を確認してください。");
+    console.error(`[kuzila] ${siteOriginName()} を確認してください。`);
     return misconfigured();
   }
   const api = options.apiOrigin ?? apiOrigin();
@@ -251,7 +280,7 @@ export async function handleCozeniHandoff(
     } catch (error) {
       // 交換失敗では既存の購入者Cookieを変えない。コードや例外の本文は残さない。
       mark =
-        error instanceof CozeniError &&
+        error instanceof KuzilaError &&
         (error.code === "invalid_code" || error.code === "invalid_input")
           ? "invalid_code"
           : "unavailable";
@@ -265,29 +294,36 @@ export async function handleCozeniHandoff(
  * Next.js 16の `proxy.ts`（15以前は `middleware.ts`）からそのまま export する。
  *
  * ```ts
- * export { cozeniProxy as proxy } from "@nulogic/kuzila-sdk/next";
+ * export { kuzilaProxy as proxy } from "@nulogic/kuzila-sdk/next";
  * ```
  *
- * `cozeni_code` 付きのGETは `handleCozeniHandoff()` で処理し、印が付いた次のリクエストは
+ * `cozeni_code` 付きのGETは `handleKuzilaHandoff()` で処理し、印が付いた次のリクエストは
  * ページへ通したうえで応答で印を消す。それ以外は何もしない。
  *
  * Next.jsは第2引数にイベントを渡すため、この関数は設定を受け取らない。
- * 既存のmiddlewareがある場合は、`handleCozeniHandoff()` と `clearCozeniHandoff()` を
+ * 既存のmiddlewareがある場合は、`handleKuzilaHandoff()` と `clearKuzilaHandoff()` を
  * 既存の処理に組み込む（この関数に置き換えると、既存の処理が動かなくなる）。
  */
-export async function cozeniProxy(
+export async function kuzilaProxy(
   request: Request,
 ): Promise<Response | undefined> {
-  const handoff = await handleCozeniHandoff(request);
+  const handoff = await handleKuzilaHandoff(request);
   if (handoff) return handoff;
   if (cookieValue(request.headers.get("cookie"), HANDOFF_COOKIE) === undefined)
     return undefined;
-  return clearCozeniHandoff(request, NextResponse.next());
+  return clearKuzilaHandoff(request, NextResponse.next());
 }
+
+/** @deprecated kuzilaProxy を使ってください（同じ関数です）。 */
+export const cozeniProxy = kuzilaProxy;
+/** @deprecated handleKuzilaHandoff を使ってください（同じ関数です）。 */
+export const handleCozeniHandoff = handleKuzilaHandoff;
+/** @deprecated clearKuzilaHandoff を使ってください（同じ関数です）。 */
+export const clearCozeniHandoff = clearKuzilaHandoff;
 
 /**
  * Route Handler・Server Action用。リダイレクトせずに権利の判定結果を返す。
- * 接続先はCOZENI_ENVIRONMENT・COZENI_API_ORIGINから決め、無ければ本番。
+ * 接続先はKUZILA_ENVIRONMENT・KUZILA_API_ORIGINから決め、無ければ本番。
  * 設定が不正ならunavailableを返す。
  */
 export async function entitlement(
@@ -400,8 +436,12 @@ export function denialResponse(
   });
 }
 
-const PORTAL_INVALID_RESPONSE =
-  "[kuzila] 購入者ポータルへのリンクの応答を確認できませんでした。portalRedirect() に渡したクリエイターIDと、接続先の環境（COZENI_ENVIRONMENT）が合っているかを確認してください。";
+const portalInvalidResponse = () =>
+  `[kuzila] 購入者ポータルへのリンクの応答を確認できませんでした。portalRedirect() に渡したクリエイターIDと、接続先の環境（${envNames(
+    "ENVIRONMENT",
+    process.env.KUZILA_ENVIRONMENT,
+    process.env.COZENI_ENVIRONMENT,
+  )}）が合っているかを確認してください。`;
 
 /**
  * 購入者ポータル（Kuzilaの `/portal/{creatorId}`）へ送るRoute Handler用。
@@ -420,7 +460,7 @@ const PORTAL_INVALID_RESPONSE =
  * - 購入者がこのサイトで入場していない（Cookieが無い・期限切れなど）ときは、
  *   コード無しのその販売者のポータルへ302で送る。Kuzilaのポータルは、Kuzila側の
  *   セッションがあれば一覧を出し、無ければ確認コードでの入場へ進める。
- *   接続先を `COZENI_API_ORIGIN` で独自に指定しているときは購入者面のオリジンが
+ *   接続先を `KUZILA_API_ORIGIN` で独自に指定しているときは購入者面のオリジンが
  *   分からないため、リダイレクトせず401を返す
  * - 発行できない（503・通信失敗・応答の検証失敗）ときは503。障害を再入場の要求に変えない。
  *   応答が契約に合わない（URLの販売者・オリジンが違うなど）ときは、クリエイターIDと接続先の確認を促す固定文をログに出す
@@ -456,7 +496,7 @@ export async function portalRedirect(
       headers: { ...privateHeaders, Location: url },
     });
   } catch (error) {
-    const code = error instanceof CozeniError ? error.code : undefined;
+    const code = error instanceof KuzilaError ? error.code : undefined;
     if (code === "invalid_input") {
       console.error(
         "[kuzila] portalRedirect() に渡したクリエイターID（cre_…）を確認してください。",
@@ -480,7 +520,7 @@ export async function portalRedirect(
     }
     // 応答が契約に合わない（多くは返ったURLの販売者・オリジンが合わない＝別の環境や別の販売者の
     // クリエイターIDを書いている）。原因を追えるよう固定文だけを出し、URL・コード・IDの値は出さない。
-    if (code === "invalid_response") console.error(PORTAL_INVALID_RESPONSE);
+    if (code === "invalid_response") console.error(portalInvalidResponse());
     return new Response(
       "購入した商品のページを開けませんでした。時間をおいてもう一度お試しください。",
       { status: 503, headers: privateHeaders },
@@ -489,34 +529,46 @@ export async function portalRedirect(
 }
 
 const API_KEY_MISSING =
-  "[kuzila] COZENI_API_KEY が設定されていません。管理画面の開発者設定で発行したキーを、サーバーの環境変数に設定してください。";
-const API_KEY_EXPOSED =
-  "[kuzila] NEXT_PUBLIC_COZENI_API_KEY はブラウザに渡ります。キーを消して失効させ、COZENI_API_KEY（NEXT_PUBLIC_ を付けない）に設定し直してください。";
+  "[kuzila] KUZILA_API_KEY が設定されていません。管理画面の開発者設定で発行したキーを、サーバーの環境変数に設定してください。";
 
 /**
  * 環境変数のAPIキーと接続先から、管理クライアントを作る。
- * 設定不備はCozeniError("invalid_input")で投げ、値を含まない固定文をログに1回出す。
- * NEXT_PUBLIC_COZENI_API_KEY が設定されていれば（値が空でも）、ブラウザへ渡るキーなので使わない。
+ * 設定不備はKuzilaError("invalid_input")で投げ、値を含まない固定文をログに1回出す。
+ * NEXT_PUBLIC_KUZILA_API_KEY（旧名 NEXT_PUBLIC_COZENI_API_KEY）が設定されていれば（値が空でも）、
+ * ブラウザへ渡るキーなので使わない。
  */
 function managementClientFromEnv(): ReturnType<typeof createManagementClient> {
-  if (process.env.NEXT_PUBLIC_COZENI_API_KEY !== undefined) {
-    console.error(API_KEY_EXPOSED);
-    throw new CozeniError("invalid_input");
+  const exposed = [
+    ...(process.env.NEXT_PUBLIC_KUZILA_API_KEY !== undefined
+      ? ["NEXT_PUBLIC_KUZILA_API_KEY"]
+      : []),
+    ...(process.env.NEXT_PUBLIC_COZENI_API_KEY !== undefined
+      ? ["NEXT_PUBLIC_COZENI_API_KEY"]
+      : []),
+  ];
+  if (exposed.length > 0) {
+    console.error(
+      `[kuzila] ${exposed.join(" と ")} はブラウザに渡ります。キーを消して失効させ、KUZILA_API_KEY（NEXT_PUBLIC_ を付けない）に設定し直してください。`,
+    );
+    throw new KuzilaError("invalid_input");
   }
-  const apiKey = process.env.COZENI_API_KEY?.trim();
+  const apiKey = pickEnv(
+    process.env.KUZILA_API_KEY,
+    process.env.COZENI_API_KEY,
+  );
   if (!apiKey) {
     console.error(API_KEY_MISSING);
-    throw new CozeniError("invalid_input");
+    throw new KuzilaError("invalid_input");
   }
   // 接続先の不備は apiOrigin() が理由をログに出す。
   const origin = apiOrigin();
-  if (!origin) throw new CozeniError("invalid_input");
+  if (!origin) throw new KuzilaError("invalid_input");
   return createManagementClient({ apiKey, apiOrigin: origin });
 }
 
 /**
  * ログイン中のユーザーのメールアドレスを固定した購入画面を作る（機能フラグの商品を売る入口）。
- * キーは環境変数 COZENI_API_KEY、接続先は COZENI_ENVIRONMENT・COZENI_API_ORIGIN から決める。
+ * キーは環境変数 KUZILA_API_KEY、接続先は KUZILA_ENVIRONMENT・KUZILA_API_ORIGIN から決める。
  * 返したURLは購入者本人にだけ渡す。有効期限は30分で、過ぎたら作り直す。
  * サーバー（Route Handler・Server Action）からだけ呼ぶこと。
  */

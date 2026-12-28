@@ -46,6 +46,20 @@ describe("管理API", () => {
     await client.checkoutLinks.ensure("p");
     expect(fetch.mock.calls[1]?.[1].body).toBeUndefined();
   });
+  it.each([
+    `kuzila_sk_${"0".repeat(64)}`,
+    `kuzila_sk_sandbox_${"0".repeat(64)}`,
+  ])("新しい形のAPIキー %s をそのままAuthorizationに載せる", async (apiKey) => {
+    const fetch = vi.fn().mockImplementation(async () => ok({ id: "p" }));
+    await createManagementClient({
+      apiOrigin,
+      apiKey,
+      fetch,
+    }).checkoutLinks.ensure("p");
+    expect(
+      new Headers(fetch.mock.calls[0]?.[1].headers).get("Authorization"),
+    ).toBe(`Bearer ${apiKey}`);
+  });
   it("必須冪等キーを送信前に拒否する", async () => {
     const fetch = vi.fn();
     const client = createManagementClient({

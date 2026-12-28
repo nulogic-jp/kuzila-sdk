@@ -1,7 +1,7 @@
 import { prepareExampleConsumer, run } from "./example-consumer.mjs";
 
 const { packed, consumer, cleanup } = await prepareExampleConsumer(
-  "cozeni-example-check-",
+  "kuzila-example-check-",
 );
 try {
   // prepackのbuildは呼び出し側（bun run check）が済ませている。

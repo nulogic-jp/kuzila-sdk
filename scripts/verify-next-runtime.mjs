@@ -23,7 +23,7 @@ const productId = "prd_example";
 const marker = "購入者だけに表示する本文";
 // 実環境の接続値・管理キーを使わず、外部APIにも接続しない。
 const environment = Object.fromEntries(
-  Object.entries(process.env).filter(([key]) => !key.startsWith("COZENI_")),
+  Object.entries(process.env).filter(([key]) => !/^(KUZILA|COZENI)_/.test(key)), // brand-keep: 旧名の環境変数も外す
 );
 
 async function freePort() {
@@ -38,11 +38,11 @@ async function freePort() {
 }
 
 /**
- * Cozeni外部APIの権利確認・ハンドオフ交換だけを模した最小モック。
+ * Kuzila外部APIの権利確認・ハンドオフ交換だけを模した最小モック。
  * Cookieの`cozeni_customer`値をそのままシナリオ切り替えのキーとして使う
  * （テストのfetchが任意のCookie値を送れるため、実際の購入者トークンとは無関係）。
  */
-function createMockCozeniApi(origin) {
+function createMockKuzilaApi(origin) {
   return createServer((request, response) => {
     const chunks = [];
     request.on("data", (chunk) => chunks.push(chunk));
@@ -142,9 +142,11 @@ async function withNext(directory, apiOrigin, variant, verify) {
   const { label, siteHost } = variant;
   const port = await freePort();
   const origin = `http://${siteHost}:${port}`;
+  // 15（middleware.ts）は旧名の環境変数で起動し、導入済みサイトの設定が動くことを確かめる。
+  const prefix = variant.middleware ? "COZENI" : "KUZILA"; // brand-keep: 旧名の環境変数の確認
   const { child, exited } = startNext(directory, port, {
-    COZENI_API_ORIGIN: apiOrigin,
-    COZENI_SITE_ORIGIN: origin,
+    [`${prefix}_API_ORIGIN`]: apiOrigin,
+    [`${prefix}_SITE_ORIGIN`]: origin,
   });
   try {
     assert.ok(
@@ -208,7 +210,7 @@ async function verifyUnreachableApi(directory, variant) {
 async function verifyMockedApi(directory, variant) {
   const apiPort = await freePort();
   const apiOrigin = `http://127.0.0.1:${apiPort}`;
-  const mockApi = createMockCozeniApi(apiOrigin);
+  const mockApi = createMockKuzilaApi(apiOrigin);
   await new Promise((resolve) => mockApi.listen(apiPort, "127.0.0.1", resolve));
   const enterUrl = `${apiOrigin}/enter?product_id=${productId}`;
   try {
@@ -318,7 +320,7 @@ const variants = [
 let packedName = "";
 for (const variant of variants) {
   const { packed, consumer, cleanup } = await prepareExampleConsumer(
-    "cozeni-runtime-check-",
+    "kuzila-runtime-check-",
     variant,
   );
   packedName = `${packed.name}@${packed.version}`;

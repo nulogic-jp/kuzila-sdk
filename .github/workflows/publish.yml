@@ -81,7 +81,7 @@ jobs:
         run: |
           set -euo pipefail
 
-          consumer_directory="$(mktemp -d "$RUNNER_TEMP/cozeni-sdk-consumer.XXXXXX")"
+          consumer_directory="$(mktemp -d "$RUNNER_TEMP/kuzila-sdk-consumer.XXXXXX")"
           trap 'rm -rf -- "$consumer_directory"' EXIT
           printf '{"private":true,"type":"module"}\n' > "$consumer_directory/package.json"
 

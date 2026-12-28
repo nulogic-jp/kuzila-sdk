@@ -4,9 +4,9 @@
 
 import { createManagementClient } from "../index.js";
 import {
-  CozeniError,
   failure,
   isLoopback,
+  KuzilaError,
   record,
   transport,
 } from "../transport.js";
@@ -23,7 +23,7 @@ import {
   profileSuffix,
   TIMEOUT_MS,
 } from "./api.js";
-import { clientName } from "./environment.js";
+import { clientName, envValue } from "./environment.js";
 import { CliError } from "./errors.js";
 import type { Credential, Store } from "./store.js";
 
@@ -294,7 +294,7 @@ export async function currentLogin(
     key_id: saved.key_id,
     expires_at: saved.expires_at,
     credentials_path: store.credentialsPath,
-    warnings: context.env.COZENI_API_KEY?.trim()
+    warnings: envValue(context.env, "API_KEY")
       ? ["env_key_takes_precedence"]
       : [],
     next_step: `${CLI} status${profileSuffix(profile)}`,
@@ -431,17 +431,17 @@ export async function completeLogin(
       issued = validToken(data);
     } catch (error) {
       if (
-        error instanceof CozeniError &&
+        error instanceof KuzilaError &&
         error.code === "authorization_pending"
       )
         continue;
-      if (error instanceof CozeniError && error.code === "slow_down") {
+      if (error instanceof KuzilaError && error.code === "slow_down") {
         // RFC 8628 §3.5: 以後の間隔を5秒延ばす。
         pending.interval += 5;
         await store.savePending(name, pending);
         continue;
       }
-      if (error instanceof CozeniError && error.code === "access_denied") {
+      if (error instanceof KuzilaError && error.code === "access_denied") {
         await store.removePending(name);
         throw new CliError(
           "access_denied",
@@ -451,10 +451,10 @@ export async function completeLogin(
           },
         );
       }
-      if (error instanceof CozeniError && error.code === "expired_token")
+      if (error instanceof KuzilaError && error.code === "expired_token")
         throw await expired();
       // 残り時間で打ち切った要求は、通信障害ではなく承認待ちとして返す。
-      if (clipped && error instanceof CozeniError && error.code === "timeout")
+      if (clipped && error instanceof KuzilaError && error.code === "timeout")
         throw pendingError();
       throw convert(error, {
         apiOrigin: pending.api_origin,
@@ -505,7 +505,7 @@ export async function completeLogin(
     if (!revoked) warnings.push("previous_key_not_revoked");
   }
   // 環境変数のキーは保存したキーより優先されるため、ログインしても使われないことを知らせる。
-  if (context.env.COZENI_API_KEY?.trim())
+  if (envValue(context.env, "API_KEY"))
     warnings.push("env_key_takes_precedence");
   return {
     already_logged_in: false,
@@ -578,6 +578,6 @@ export async function logout(
     : false;
   await store.removePending(pendingName(profile));
   // 環境変数のキーは、管理画面で発行されサイトの運用で使われているものかもしれないため送らない。
-  if (context.env.COZENI_API_KEY?.trim()) warnings.push("env_key_not_revoked");
+  if (envValue(context.env, "API_KEY")) warnings.push("env_key_not_revoked");
   return { profile: profile.name, removed, revoked, warnings };
 }

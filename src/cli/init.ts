@@ -184,7 +184,7 @@ async function alreadyInstalled(
 }
 
 /**
- * package manager に渡す環境。Kuzila の変数（COZENI_API_KEY など）は、lifecycle script を
+ * package manager に渡す環境。Kuzila の変数（KUZILA_API_KEY、旧名の COZENI_API_KEY など）は、lifecycle script を
  * 含む子プロセスへ漏らさないよう外す。npm のトークン等は利用者の設定なので残す。
  */
 export function childEnvironment(
@@ -192,7 +192,7 @@ export function childEnvironment(
 ): Record<string, string | undefined> {
   return Object.fromEntries(
     Object.entries(env).filter(
-      ([key]) => !key.toUpperCase().startsWith("COZENI_"),
+      ([key]) => !/^(KUZILA|COZENI)_/.test(key.toUpperCase()), // brand-keep: 旧名の環境変数も子プロセスへ渡さない
     ),
   );
 }

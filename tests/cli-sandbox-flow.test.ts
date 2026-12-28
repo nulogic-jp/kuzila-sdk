@@ -849,12 +849,12 @@ describe("test-purchase", () => {
     );
     expect(t.calls.some((call) => call.url === refund)).toBe(false);
   });
-  it("コードを交換できなければ COZENI_ENVIRONMENT を案内する", async () => {
+  it("コードを交換できなければ KUZILA_ENVIRONMENT を案内する", async () => {
     const t = cli(api({ site: site({ handoff: "invalid_code" }) }));
     const { code } = await t.run(...args);
     expect(code).toBe(4);
     expect(t.parsed().error.reason).toBe("invalid_code");
-    expect(t.parsed().error.hint).toContain("COZENI_ENVIRONMENT=sandbox");
+    expect(t.parsed().error.hint).toContain("KUZILA_ENVIRONMENT=sandbox");
   });
   it("開発サーバーに届かなければ、コードを含めずに案内する", async () => {
     const t = cli(
@@ -1471,7 +1471,7 @@ describe("skill の版", () => {
     expect(skill).toContain("--feature --metadata");
     expect(skill).toContain("test_purchase_not_refunded");
     expect(skill).toContain("--refund");
-    expect(skill).toContain("grep -c '^COZENI_API_KEY=' .env.local");
+    expect(skill).toContain("grep -cE '^(KUZILA|COZENI)_API_KEY=' .env.local");
     expect(skill).toContain("sandbox_recipient_not_allowed");
     expect(skill).toContain("NEXT_PUBLIC_");
     expect(skill).not.toContain(
@@ -1488,7 +1488,7 @@ describe("skill の版", () => {
     expect(section).toContain("hasFeatureFlag");
     expect(section).toContain("画面と機能の API の両方");
     expect(section).toContain("NEXT_PUBLIC_");
-    expect(section).toContain("COZENI_ENVIRONMENT=sandbox");
+    expect(section).toContain("KUZILA_ENVIRONMENT=sandbox");
     expect(section).toContain("403");
     expect(section).toContain("利用者本人");
     const server = await readFile(
