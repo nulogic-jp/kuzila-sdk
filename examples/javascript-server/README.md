@@ -17,17 +17,17 @@ Web標準の `Request` / `Response` を扱えるJavaScript／TypeScriptサーバ
 SDKリポジトリ直下でbuild後、次の非秘密設定を自分の環境に合わせます。実際の限定本文は秘密情報として扱い、公開リポジトリへcommitしないでください。
 
 ```sh
-# サンドボックスにつなぐときだけ。本番では外す。Kuzilaを手元で動かす開発時はCOZENI_API_ORIGINを使う。
-export COZENI_ENVIRONMENT=sandbox
-export COZENI_SITE_ORIGIN=http://127.0.0.1:3100
-export COZENI_PRODUCT_ID=prod_example
-export COZENI_CHECKOUT_URL=https://checkout.example.com/buy/example
-export COZENI_PROTECTED_CONTENT='購入者限定の本文'
+# サンドボックスにつなぐときだけ。本番では外す。Kuzilaを手元で動かす開発時はKUZILA_API_ORIGINを使う。
+export KUZILA_ENVIRONMENT=sandbox
+export KUZILA_SITE_ORIGIN=http://127.0.0.1:3100
+export KUZILA_PRODUCT_ID=prod_example
+export KUZILA_CHECKOUT_URL=https://checkout.example.com/buy/example
+export KUZILA_PROTECTED_CONTENT='購入者限定の本文'
 bun run build
 node examples/javascript-server/node-server.mjs
 ```
 
-商品登録用の `COZENI_API_KEY` は、このサーバープロセスやブラウザーへ渡さないでください。管理処理を同じバックエンドへ追加する場合も、APIキーをHTML、公開環境変数、クライアントbundle、ログへ含めません。
+商品登録用の `KUZILA_API_KEY` は、このサーバープロセスやブラウザーへ渡さないでください。管理処理を同じバックエンドへ追加する場合も、APIキーをHTML、公開環境変数、クライアントbundle、ログへ含めません。
 
 商品に登録するアクセスURLは `https://自サイト/members` とします。Kuzilaから `cozeni_code` 付きで戻ると、`/members` のままコードを購入者tokenへ交換し、コードを除いた同じURLへ303で戻します。交換の結果は1回だけ使う `cozeni_handoff` Cookie（`ok`・`invalid_code`・`unavailable`、60秒）で伝え、次の要求では拒否されても再入場の画面へ自動で移動しません。
 

@@ -5,5 +5,4 @@ artifacts/
 .next/
 .env*
 !.env.example
-.cozeni/
 *.tsbuildinfo

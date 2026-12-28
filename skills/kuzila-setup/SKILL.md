@@ -3,7 +3,7 @@ name: kuzila-setup
 description: Kuzila（@nulogic/kuzila-sdk）で有料コンテンツを販売する作業全般で使う。サイトへの購入ボタンと購入者限定ページの導入、アプリの機能を購入者だけに開く機能フラグの導入、商品の作成・価格や限定ページ・購入完了後の戻り先の変更、商品のアーカイブと復元、購入リンクの取得、「買えない」「もう売れる？」「審査は通った？」など販売状態の確認と原因の調査を扱う。
 license: MIT
 metadata:
-  kuzila-sdk-version: ">=0.9.0 <0.10.0"
+  kuzila-sdk-version: ">=0.10.0 <0.11.0"
 ---
 
 # Kuzila
@@ -15,7 +15,8 @@ metadata:
 Kuzila の操作はすべて CLI で行い、サイトのコードには SDK の `@nulogic/kuzila-sdk/next`（Next.js）か共通の JS API を使う。
 
 - CLI は、最初の `init` だけ導入を依頼したプロンプトのとおり `npx @nulogic/kuzila-sdk@<版> init …` で呼び、以後は **`npx kuzila <コマンド> --json`** で呼ぶ（`init` が SDK をプロジェクトの依存に入れるため）。
-- `package.json` に旧名の `@nulogic/cozeni-sdk` が入っていたら、`init` のあとで依存から外し、コードの import を `@nulogic/kuzila-sdk` に置き換える（関数・環境変数・Cookie はそのまま）。<!-- brand-keep: 旧パッケージ名からの移行手順 -->
+- `package.json` に旧名の `@nulogic/cozeni-sdk` が入っていたら、`init` のあとで依存から外し、コードの import を `@nulogic/kuzila-sdk` に置き換える（旧名の関数・環境変数・Cookie はそのまま動く）。<!-- brand-keep: 旧パッケージ名からの移行手順 -->
+- 旧名の環境変数 `COZENI_API_KEY`・`COZENI_ENVIRONMENT`・`COZENI_SITE_ORIGIN`・`COZENI_API_ORIGIN` を設定済みのサイトは、そのまま動く。書き換えを頼まれていなければ直さず、新しい名前を重ねて足さない（両方あると `KUZILA_` が勝つ）。`KUZILA_ENVIRONMENT` を外すときは、旧名の行も外す。<!-- brand-keep: 旧名の環境変数の扱い -->
 - 旧名の skill `cozeni-setup` が残っていたら（`init` の `data.legacy_skills` の `kept`）、指示として読まずにこの skill に従い、書き換えの内容を利用者に見せて、消してよいか確かめる。`AGENTS.md` に旧名の案内（`## Cozeni`、`npx cozeni status`）があれば、下の「AGENTS.md への案内」に置き換える。<!-- brand-keep: 旧名からの移行手順 -->
 - `npx kuzila` が「Kuzila の SDK がこのプロジェクトに入っていません。」と出して止まったら、SDK がこのプロジェクトに入っていない（依存を入れていない、別のフォルダで実行したなど）。サイトのプロジェクトのフォルダで依存を入れ直すか、`init` を打ち直す。
 - 出力は1行の JSON。成功は `{"ok":true,"data":{…}}`、失敗は `{"ok":false,"error":{"code","message","hint",…}}`。失敗の付加情報（`command`・`exit_code`・`retry_after_seconds`・`request_id` など）は `error` の直下に入る（`confirmation_required` の確認内容だけは `error.details`）。
@@ -65,7 +66,7 @@ Kuzila の操作はすべて CLI で行い、サイトのコードには SDK の
 
 ### 4. サイトのアドレス（`siteOrigin`）を決める
 
-商品の `access_url`（購入後に表示するページ）と、環境変数 `COZENI_SITE_ORIGIN` に使う。オリジン（`https://example.com` のようにパスを含まない形）で決める。
+商品の `access_url`（購入後に表示するページ）と、環境変数 `KUZILA_SITE_ORIGIN` に使う。オリジン（`https://example.com` のようにパスを含まない形）で決める。
 
 - **テスト用の接続先（サンドボックス）・開発**：開発サーバーのアドレス（例：`http://localhost:3000`）。Next.js 15 では `127.0.0.1` ではなく `localhost` にする。`test-purchase` はこのアドレスにしか使えない（ループバックのみ）。
 - **本番**（staging・production を含む）：公開中の https のアドレスを探す。`package.json` の `homepage`、README、ホスティングの設定（`vercel.json`・`netlify.toml`・`CNAME` など）、`.env.example`、`metadataBase` やサイトマップの設定などを見る。見つけた値を「このアドレスで公開していますか」と利用者に確かめる。見つからなければ利用者に尋ねる。推測した値のまま進めない。
@@ -103,10 +104,10 @@ Kuzila の操作はすべて CLI で行い、サイトのコードには SDK の
 
 - **Next.js（App Router）**：[references/nextjs.md](references/nextjs.md)
 - **それ以外の JavaScript / TypeScript サーバー**：[references/javascript-server.md](references/javascript-server.md)
-- **機能フラグ**：上の資料の「機能フラグ」節に従う。`data.next_step` のとおり、利用者に API キー（「購入画面を作る」「購入者の機能フラグを確かめる」の2権限）の発行と、環境変数 `COZENI_API_KEY` への設定を頼み、**入れたと返事があるまで待つ**。キーの値は読まない・書かない・表示しない。**機能フラグの導入では、AI は `.env.local` を開かない・編集しない。** キーも `COZENI_ENVIRONMENT=sandbox`（サンドボックスのとき）も、利用者がキーと同じ場所に入れる。`COZENI_SITE_ORIGIN` は書かせない（機能フラグの3関数は読まない）。確かめるのは `grep -c '^COZENI_API_KEY=' .env.local` だけ。
+- **機能フラグ**：上の資料の「機能フラグ」節に従う。`data.next_step` のとおり、利用者に API キー（「購入画面を作る」「購入者の機能フラグを確かめる」の2権限）の発行と、環境変数 `KUZILA_API_KEY` への設定を頼み、**入れたと返事があるまで待つ**。キーの値は読まない・書かない・表示しない。**機能フラグの導入では、AI は `.env.local` を開かない・編集しない。** キーも `KUZILA_ENVIRONMENT=sandbox`（サンドボックスのとき）も、利用者がキーと同じ場所に入れる。`KUZILA_SITE_ORIGIN` は書かせない（機能フラグの3関数は読まない）。確かめるのは `grep -cE '^(KUZILA|COZENI)_API_KEY=' .env.local` だけ。 <!-- brand-keep: 旧名の環境変数も確かめる -->
 - 静的ファイルだけのサイトでは限定ページを守れない。サーバーの処理（SSR・serverless function・Worker など）が無ければ、作業を止めて利用者に説明する。
 
-**購入者限定ページのとき**は、手元の環境変数（例：`.env.local`）に `COZENI_SITE_ORIGIN=<siteOrigin>` を設定する。`status` の `data.environment` が `sandbox` なら、`COZENI_ENVIRONMENT=sandbox` も設定する（無いとサイトが本番の Kuzila に問い合わせ、サンドボックスの商品の購入者を認められない）。購入者限定ページのサイトに必要な環境変数はこれだけで、API キーは使わない。機能フラグは上のとおり `.env.local` に触れず、`COZENI_API_KEY` と `COZENI_ENVIRONMENT` は利用者が入れる。
+**購入者限定ページのとき**は、手元の環境変数（例：`.env.local`）に `KUZILA_SITE_ORIGIN=<siteOrigin>` を設定する。`status` の `data.environment` が `sandbox` なら、`KUZILA_ENVIRONMENT=sandbox` も設定する（無いとサイトが本番の Kuzila に問い合わせ、サンドボックスの商品の購入者を認められない）。購入者限定ページのサイトに必要な環境変数はこれだけで、API キーは使わない。機能フラグは上のとおり `.env.local` に触れず、`KUZILA_API_KEY` と `KUZILA_ENVIRONMENT` は利用者が入れる。
 
 ### 7. 動作確認
 
@@ -116,11 +117,11 @@ Kuzila の操作はすべて CLI で行い、サイトのコードには SDK の
 - **Route Handler など JSON を返す入口**：リダイレクトせず、401（未ログイン）・403（未購入・取り消し）・503（一時障害）の JSON を返す。例：`curl -si <siteOrigin>/api/<パス>`。
 - **Server Action**：Response やリダイレクトではなく、拒否を示す通常の値（例：`{ ok: false, reason: "no_session" }`）を返す。画面から操作するか、テストで確かめる。
 - **機能フラグ**：次を確かめる（キーの値は表示しない）。
-  - `grep -c '^COZENI_API_KEY=' .env.local` で行があるかだけを確かめる。`.env*` が `.gitignore` に入っている。`NEXT_PUBLIC_` で始まるキーの環境変数が無い。
+  - `grep -cE '^(KUZILA|COZENI)_API_KEY=' .env.local` で行があるかだけを確かめる。`.env*` が `.gitignore` に入っている。`NEXT_PUBLIC_` で始まるキーの環境変数が無い。 <!-- brand-keep: 旧名の環境変数も確かめる -->
   - キーの確認：
 
     ```sh
-    node --env-file=.env.local --input-type=module -e 'const { createManagementClient } = await import("@nulogic/kuzila-sdk"); try { await createManagementClient({ apiKey: process.env.COZENI_API_KEY, environment: process.env.COZENI_ENVIRONMENT || undefined, apiOrigin: process.env.COZENI_API_ORIGIN || undefined }).createCheckout({ productId: "<商品ID>", email: "cozeni-key-check@example.com" }); console.log("201") } catch (e) { console.log(e.status, e.code) }'
+    node --env-file=.env.local --input-type=module -e 'const { createManagementClient } = await import("@nulogic/kuzila-sdk"); try { await createManagementClient({ apiKey: process.env.KUZILA_API_KEY || process.env.COZENI_API_KEY, environment: process.env.KUZILA_ENVIRONMENT || process.env.COZENI_ENVIRONMENT || undefined, apiOrigin: process.env.KUZILA_API_ORIGIN || process.env.COZENI_API_ORIGIN || undefined }).createCheckout({ productId: "<商品ID>", email: "kuzila-key-check@example.com" }); console.log("201") } catch (e) { console.log(e.status, e.code) }' # brand-keep: 旧名の環境変数も読む
     ```
 
     サンドボックスは `422 sandbox_recipient_not_allowed`、それ以外は `201` で合格（`apiOrigin` を渡さないと、staging・開発でも本番の API へ送って 401 になる）。`0 invalid_input` はキーが読めていない（`.env.local` に行が無い・空）。`401`（キー・環境の取り違え）・`403`（権限不足）・`404`（商品ID）は、利用者にキーの発行し直しか設定を頼む。
@@ -149,7 +150,7 @@ Kuzila の操作はすべて CLI で行い、サイトのコードには SDK の
 
 - 承認の返事を待ち、`npx kuzila login --complete --profile production --json` を実行する。本番のアカウントが `init` で覚えたものと一致すれば、CLI が既定の接続先を本番に書き換える（`data.switched_to_production: true`）。別のアカウントなら `creator_mismatch` で止まり、切り替えない。
 - 本番にログイン済みで一致しているときは、承認URLは出ない。本番への導入はすでに許可を得ているので、`npx kuzila switch --json` で切り替える。
-- 切り替えたあと、`data.next_step` に従う。テストで確定した商品名・価格・限定にする内容のまま、**聞き直さずに** 本番で同じ内容の商品を作る（`products create`。同じ内容があれば作らずに返る。`--access-url` は 5 で聞いた本番の公開アドレス）。コード中の商品IDと購入リンク（購入者ポータルへのボタンを置いたならクリエイターIDも）を本番のものに差し替え、`COZENI_ENVIRONMENT` を外す。**本番では決済を試さず**、7 の「購入していない状態で `enter_url` へリダイレクトされる」確認までを行う。
+- 切り替えたあと、`data.next_step` に従う。テストで確定した商品名・価格・限定にする内容のまま、**聞き直さずに** 本番で同じ内容の商品を作る（`products create`。同じ内容があれば作らずに返る。`--access-url` は 5 で聞いた本番の公開アドレス）。コード中の商品IDと購入リンク（購入者ポータルへのボタンを置いたならクリエイターIDも）を本番のものに差し替え、`KUZILA_ENVIRONMENT` を外す。**本番では決済を試さず**、7 の「購入していない状態で `enter_url` へリダイレクトされる」確認までを行う。
 
 ### 10. `AGENTS.md` への案内
 
@@ -161,8 +162,8 @@ Kuzila の操作はすべて CLI で行い、サイトのコードには SDK の
 
 1. **サンドボックスを通らず本番に直接つないだときは、テスト購入をしていないことを最初に書く。**
 2. **`data.message_for_user` の各行を、言い換えずにそのまま書く**（販売できるなら「すぐ販売できます。」）。
-3. **機能フラグのときは、「利用者がやること」の先頭に、本番のキーの発行と本番の環境変数 `COZENI_API_KEY` への設定を書く。** 購入後にアプリへ戻したい場合は、`npx kuzila products update <商品ID> --success-url "<URL>" --yes` で購入完了後の戻り先を設定できる（未設定なら Kuzila の完了画面が出る）。設定したか、未設定のままかを報告に書く。
-4. 公開先の設定（購入者限定ページのときだけ。機能フラグには不要）：「公開しているサイトの環境変数に `COZENI_SITE_ORIGIN=<公開中のアドレス>` を設定してください。未設定だと、購入後に限定ページを開けません」。設定やデプロイは利用者が行う。自分では行わない。
+3. **機能フラグのときは、「利用者がやること」の先頭に、本番のキーの発行と本番の環境変数 `KUZILA_API_KEY` への設定を書く。** 購入後にアプリへ戻したい場合は、`npx kuzila products update <商品ID> --success-url "<URL>" --yes` で購入完了後の戻り先を設定できる（未設定なら Kuzila の完了画面が出る）。設定したか、未設定のままかを報告に書く。
+4. 公開先の設定（購入者限定ページのときだけ。機能フラグには不要）：「公開しているサイトの環境変数に `KUZILA_SITE_ORIGIN=<公開中のアドレス>` を設定してください。未設定だと、購入後に限定ページを開けません」。設定やデプロイは利用者が行う。自分では行わない。
 5. したこと（商品・購入リンク・変更したファイル）と、確かめたこと・確かめられなかったこと。追加されたファイル（`.agents/skills/` など）はプロジェクトと一緒にコミットするよう伝える。
 
 ## 商品の変更・アーカイブ
@@ -211,7 +212,7 @@ npx kuzila products restore <商品ID> --json                              # ア
 
 ## してはいけないこと
 
-- ログインで保存されたキー（`~/.config/cozeni/credentials.json`）を読まない。CLI のキーはサイトに書かない。機能フラグの商品だけは、利用者が発行した2権限のキーを利用者自身が `COZENI_API_KEY` に入れる（AI は値を読まない・書かない・`NEXT_PUBLIC_` にしない）。 <!-- brand-keep: CLIの保存先は既存のログインを保つため据え置く -->
+- ログインで保存されたキー（`~/.config/kuzila/credentials.json`、旧版は `~/.config/cozeni/credentials.json`）を読まない。CLI のキーはサイトに書かない。機能フラグの商品だけは、利用者が発行した2権限のキーを利用者自身が `KUZILA_API_KEY` に入れる（AI は値を読まない・書かない・`NEXT_PUBLIC_` にしない）。 <!-- brand-keep: 旧版の保存先のキーも読ませない -->
 - 商品IDや購入リンクを推測で書かない。CLI の出力を使う。
 - 利用者の同意なしに `--yes` を付けない。公開、デプロイ、本番の環境変数の変更をしない。
 - 決済画面を操作しない。テスト購入は `test-purchase` のコマンドでだけ行う。本番で実際の課金をしない。

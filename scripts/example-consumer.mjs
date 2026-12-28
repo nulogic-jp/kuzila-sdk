@@ -68,7 +68,8 @@ export async function prepareExampleConsumer(prefix, options = {}) {
   if (options.middleware) {
     const proxy = await readFile(join(consumer, "proxy.ts"), "utf8");
     const middleware = proxy.replace(
-      "cozeniProxy as proxy",
+      "kuzilaProxy as proxy",
+      // 15では旧名の別名で書き、導入済みサイトの書き方が動くことも確かめる。
       "cozeniProxy as middleware",
     );
     if (middleware === proxy)

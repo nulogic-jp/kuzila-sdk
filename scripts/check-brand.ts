@@ -69,21 +69,51 @@ export const KEEP_RULES: KeepRule[] = [
     pattern: /\^cozeni_sk_sandbox_\[/,
     file: "src/cli/api.ts",
   },
-  // 環境変数と公開の型名は、利用者のコードと設定に書かれている。
-  word("COZENI_API_KEY"),
-  word("COZENI_ENVIRONMENT"),
-  word("COZENI_API_ORIGIN"),
-  word("COZENI_SITE_ORIGIN"),
-  word("CozeniError"),
+  // 旧名の環境変数の予備と、公開名の別名。利用者のコードと設定に書かれているので、srcに残す。
+  ...[
+    "COZENI_API_KEY",
+    "COZENI_ENVIRONMENT",
+    "COZENI_API_ORIGIN",
+    "COZENI_SITE_ORIGIN",
+    "NEXT_PUBLIC_COZENI_API_KEY",
+  ].map((name) => ({
+    name: `旧名の予備 ${name}`,
+    pattern: new RegExp(`process\\.env\\.${name}(?![\\w])`),
+    file: "src/next.ts",
+  })),
+  ...["COZENI_API_KEY", "COZENI_API_ORIGIN"].map((name) => ({
+    name: `CLIの旧名の予備 ${name}`,
+    pattern: new RegExp(`"${name}"`),
+    file: "src/cli/environment.ts",
+  })),
+  {
+    name: "別名 CozeniError（値）",
+    pattern: /export const CozeniError = KuzilaError;/,
+    file: "src/transport.ts",
+  },
+  {
+    name: "別名 CozeniError（型）",
+    pattern: /export type CozeniError = KuzilaError;/,
+    file: "src/transport.ts",
+  },
+  ...[
+    ["cozeniProxy", "kuzilaProxy"],
+    ["handleCozeniHandoff", "handleKuzilaHandoff"],
+    ["clearCozeniHandoff", "clearKuzilaHandoff"],
+  ].map(([old, current]) => ({
+    name: `別名 ${old}`,
+    pattern: new RegExp(`export const ${old} = ${current};`),
+    file: "src/next.ts",
+  })),
   // 旧名のコマンド。導入済みサイトの skill や手順が `npx cozeni` を呼ぶため、新しいパッケージにも残す。
   {
     name: "旧名のコマンド cozeni",
     pattern: /"cozeni":\s*"dist\/cli\/main\.js"/,
     file: "package.json",
   },
-  // CLIの保存先。変えると既存のログインと設定が全部失われ、旧版との併用もできなくなる。
+  // CLIの旧の保存先。消すと引っ越せず、既存のログインと設定が失われる。
   {
-    name: "保存先のディレクトリ名 cozeni",
+    name: "旧の保存先のディレクトリ名 cozeni",
     pattern: /join\(base, "cozeni"\)/,
     file: "src/cli/store.ts",
   },
@@ -250,6 +280,33 @@ export function isKeepSource(file: string): boolean {
   );
 }
 
+/** 導入の手順と例。利用者と利用者のAIが読むので、新しい名前で書く。 */
+const DOCUMENT_PREFIXES = ["skills/", "examples/"];
+/** 旧名の環境変数・公開名・保存先。Cookie・クエリ・キーの接頭辞は含めない。 */
+const LEGACY_NAME =
+  /COZENI_[A-Z]|CozeniError|cozeniProxy|(?:handle|clear)CozeniHandoff|(?:\.config|XDG_CONFIG_HOME)\/cozeni/;
+/** README に書いてよい旧名は、変えられないURLのクエリとCookieの名前だけ。ほかは MIGRATION.md に書く。 */
+const README_ALLOWED =
+  /(?<![A-Za-z0-9])cozeni_(?:code|portal_code|customer|handoff|error)(?![A-Za-z0-9_])/g;
+
+/** 説明に戻った旧名の行。README は brand-keep でも許さない。 */
+export function findLegacyInDocuments(
+  sources: { file: string; text: string }[],
+): { file: string; line: number }[] {
+  return sources.flatMap(({ file, text }) => {
+    const readme = file === "README.md";
+    if (!readme && !DOCUMENT_PREFIXES.some((prefix) => file.startsWith(prefix)))
+      return [];
+    return text.split("\n").flatMap((raw, index) => {
+      const line = raw.normalize("NFKC");
+      const stale = readme
+        ? /cozeni|コゼニ/i.test(line.replace(README_ALLOWED, ""))
+        : !KEEP_MARKER.test(line) && LEGACY_NAME.test(line);
+      return stale ? [{ file, line: index + 1 }] : [];
+    });
+  });
+}
+
 /**
  * 基準（直前のコミットや push 先）から、利用者の目に触れるところ（user）と設定（config）の
  * domain・display が増えたファイル。台帳を作り直しても止める。残すなら brand-keep を付ける（legacy になる）。
@@ -263,6 +320,8 @@ export function findIncreases(
       d.after > d.before &&
       (d.category === "domain" || d.category === "display") &&
       areaOf(d.file) !== "internal" &&
+      // 旧名からの移行を説明する文書
+      d.file !== "MIGRATION.md" &&
       // この検査自身は旧名を説明するために書いている
       !d.file.startsWith("scripts/check-brand"),
   );
@@ -343,8 +402,10 @@ function readSource(source: Source, file: string): string | undefined {
 function scanRepository(source: Source): {
   counts: CountsByFile;
   keepSources: { file: string; text: string }[];
+  documents: { file: string; text: string }[];
 } {
   const counts: CountsByFile = {};
+  const documents: { file: string; text: string }[] = [];
   // 据え置き識別子の確認は、動くコード（user・config）だけを見る。この一覧そのものやテスト・文書に
   // 名前が残っていても、導入済みサイトとの互換は保てないため。
   const keepSources: { file: string; text: string }[] = [];
@@ -356,8 +417,9 @@ function scanRepository(source: Source): {
     const fileCounts = countBrand(text);
     if (Object.keys(fileCounts).length > 0) counts[file] = fileCounts;
     if (isKeepSource(file)) keepSources.push({ file, text });
+    documents.push({ file, text });
   }
-  return { counts, keepSources };
+  return { counts, keepSources, documents };
 }
 
 function readLedger(source: Source): CountsByFile {
@@ -415,7 +477,7 @@ function main(args: string[]) {
     : args.includes("--write") || args.includes("--report")
       ? { kind: "worktree" }
       : { kind: "index" };
-  const { counts: actual, keepSources } = scanRepository(source);
+  const { counts: actual, keepSources, documents } = scanRepository(source);
 
   if (args.includes("--write")) {
     writeLedger(actual);
@@ -436,6 +498,16 @@ function main(args: string[]) {
     console.error(
       `据え置くべき名前が動くコードから消えています: ${missing.join("、")}` +
         "\n導入済みサイト・続いているサブスク・発行済みキーが壊れます（scripts/check-brand.ts の KEEP_RULES）。\n",
+    );
+  }
+
+  const stale = findLegacyInDocuments(documents);
+  if (stale.length > 0) {
+    failed = true;
+    console.error("説明や導入例に旧名が戻っています。");
+    for (const s of stale) console.error(`  ${s.file}:${s.line}`);
+    console.error(
+      "新しい名前で書くか、MIGRATION.md に書きます。skills と examples で残す必要があれば、同じ行に `brand-keep: 理由` を書きます。\n",
     );
   }
 

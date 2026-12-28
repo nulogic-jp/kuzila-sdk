@@ -23,7 +23,7 @@ const productId = "prd_example";
 const marker = "購入者だけに表示する本文";
 // 実環境の接続値・管理キーを使わず、外部APIにも接続しない。
 const environment = Object.fromEntries(
-  Object.entries(process.env).filter(([key]) => !key.startsWith("COZENI_")),
+  Object.entries(process.env).filter(([key]) => !/^(KUZILA|COZENI)_/.test(key)), // brand-keep: 旧名の環境変数も外す
 );
 
 async function freePort() {
@@ -142,9 +142,11 @@ async function withNext(directory, apiOrigin, variant, verify) {
   const { label, siteHost } = variant;
   const port = await freePort();
   const origin = `http://${siteHost}:${port}`;
+  // 15（middleware.ts）は旧名の環境変数で起動し、導入済みサイトの設定が動くことを確かめる。
+  const prefix = variant.middleware ? "COZENI" : "KUZILA"; // brand-keep: 旧名の環境変数の確認
   const { child, exited } = startNext(directory, port, {
-    COZENI_API_ORIGIN: apiOrigin,
-    COZENI_SITE_ORIGIN: origin,
+    [`${prefix}_API_ORIGIN`]: apiOrigin,
+    [`${prefix}_SITE_ORIGIN`]: origin,
   });
   try {
     assert.ok(

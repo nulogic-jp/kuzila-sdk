@@ -1,12 +1,8 @@
 {
   "generatedBy": "bun run brand:ledger",
   "files": {
-    ".gitignore": {
-      "display": 1
-    },
-    "README.md": {
-      "legacy": 4,
-      "display": 2
+    "MIGRATION.md": {
+      "display": 4
     },
     "SECURITY.md": {
       "legacy": 2
@@ -23,7 +19,7 @@
     "scripts/check-brand.ts": {
       "domain": 1,
       "legacy": 2,
-      "display": 17
+      "display": 20
     },
     "scripts/forbidden-content.mjs": {
       "domain": 1,
@@ -31,6 +27,7 @@
       "display": 3
     },
     "scripts/verify-next-runtime.mjs": {
+      "legacy": 2,
       "display": 1
     },
     "scripts/verify-package.mjs": {
@@ -41,7 +38,7 @@
       "legacy": 1
     },
     "skills/kuzila-setup/SKILL.md": {
-      "legacy": 3
+      "legacy": 5
     },
     "src/cli/init.ts": {
       "legacy": 1
@@ -60,10 +57,13 @@
     },
     "tests/check-brand.test.ts": {
       "domain": 4,
-      "legacy": 3,
-      "display": 10
+      "legacy": 4,
+      "display": 14
     },
     "tests/cli-init.test.ts": {
+      "display": 1
+    },
+    "tests/cli-sandbox-flow.test.ts": {
       "display": 1
     },
     "tests/cli.test.ts": {

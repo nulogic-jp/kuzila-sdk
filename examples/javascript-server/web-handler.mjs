@@ -1,8 +1,8 @@
 import {
-  CozeniError,
   createCustomerClient,
   customerCookie,
   enterRedirectResponse,
+  KuzilaError,
   trustedSiteUrl,
 } from "@nulogic/kuzila-sdk";
 
@@ -61,7 +61,10 @@ function deniedResponse(entitlement, asJson = false) {
     `<!doctype html><html lang="ja"><meta charset="utf-8"><title>アクセス拒否</title><main><h1>コンテンツを表示できません</h1><p>${message}</p></main>`,
     {
       status,
-      headers: { ...privateHeaders, "Content-Type": "text/html; charset=utf-8" },
+      headers: {
+        ...privateHeaders,
+        "Content-Type": "text/html; charset=utf-8",
+      },
     },
   );
 }
@@ -71,26 +74,26 @@ function deniedResponse(entitlement, asJson = false) {
  * APIキーは不要で、購入者CookieだけをKuzilaへ転送する。
  */
 export function createWebHandler(config, dependencies = {}) {
-  // 接続先はCOZENI_ENVIRONMENT（production / sandbox）で選ぶ。どちらも無ければ本番。
-  // COZENI_API_ORIGINはKuzilaを手元で動かす開発時だけ指定する。
+  // 接続先はKUZILA_ENVIRONMENT（production / sandbox）で選ぶ。どちらも無ければ本番。
+  // KUZILA_API_ORIGINはKuzilaを手元で動かす開発時だけ指定する。
   const apiOrigin = config.apiOrigin || undefined;
   const environment = config.environment || undefined;
-  const siteOrigin = required(config.siteOrigin, "COZENI_SITE_ORIGIN");
-  const productId = required(config.productId, "COZENI_PRODUCT_ID");
+  const siteOrigin = required(config.siteOrigin, "KUZILA_SITE_ORIGIN");
+  const productId = required(config.productId, "KUZILA_PRODUCT_ID");
   const checkoutUrl = (() => {
-    const url = new URL(required(config.checkoutUrl, "COZENI_CHECKOUT_URL"));
+    const url = new URL(required(config.checkoutUrl, "KUZILA_CHECKOUT_URL"));
     if (
       !["http:", "https:"].includes(url.protocol) ||
       url.username ||
       url.password
     ) {
-      throw new Error("サーバー設定 COZENI_CHECKOUT_URL が不正です。");
+      throw new Error("サーバー設定 KUZILA_CHECKOUT_URL が不正です。");
     }
     return url.href;
   })();
   const protectedContent = required(
     config.protectedContent,
-    "COZENI_PROTECTED_CONTENT",
+    "KUZILA_PROTECTED_CONTENT",
   );
   const membersUrl = trustedSiteUrl(siteOrigin, "/members");
   const customer =
@@ -100,10 +103,12 @@ export function createWebHandler(config, dependencies = {}) {
       environment,
       timeoutMs: config.timeoutMs ?? 3000,
     });
-  const reportError = dependencies.reportError ?? ((operation) => {
-    // コード、Cookie、例外本文、設定値はログへ含めない。
-    console.error("[kuzila] サーバー処理エラー", { operation });
-  });
+  const reportError =
+    dependencies.reportError ??
+    ((operation) => {
+      // コード、Cookie、例外本文、設定値はログへ含めない。
+      console.error("[kuzila] サーバー処理エラー", { operation });
+    });
 
   // コード交換の結果を次の1回の要求へ伝える、秘密を含まない印。
   function handoffMark(value, maxAge) {
@@ -112,7 +117,9 @@ export function createWebHandler(config, dependencies = {}) {
   }
 
   function hasHandoffMark(request) {
-    return /(?:^|;\s*)cozeni_handoff=[^;\s]/.test(request.headers.get("Cookie") ?? "");
+    return /(?:^|;\s*)cozeni_handoff=[^;\s]/.test(
+      request.headers.get("Cookie") ?? "",
+    );
   }
 
   async function entitlement(request) {
@@ -190,12 +197,13 @@ export function createWebHandler(config, dependencies = {}) {
     let mark = "ok";
     try {
       if (codes.length !== 1 || !codes[0]) {
-        throw new CozeniError("invalid_code", 400);
+        throw new KuzilaError("invalid_code", 400);
       }
       const { token } = await customer.exchangeHandoff(codes[0]);
       headers.append("Set-Cookie", customerCookie(token, membersUrl.origin));
     } catch (error) {
-      const invalid = error instanceof CozeniError && error.code === "invalid_code";
+      const invalid =
+        error instanceof KuzilaError && error.code === "invalid_code";
       if (!invalid) reportError("購入者コード交換");
       mark = invalid ? "invalid_code" : "unavailable";
     }

@@ -10,7 +10,7 @@ Node.jsサーバー、SSR、serverless function、edge function、Workerのよ�
 
 ## フレームワークへの写像
 
-1. 商品IDと購入リンクは、CLI（`npx kuzila products create` / `link`）の出力をコードに直接書く。購入ボタンは購入リンクへの `<a>` でよい。サーバー設定から読むのは `COZENI_SITE_ORIGIN`（自サイトのオリジン）だけで、APIオリジンは本番の `https://api.kuzila.jp` を使う。`status` の `data.environment` が `sandbox` なら `createCustomerClient({ environment: "sandbox" })` でサンドボックスにつなぐ（環境変数 `COZENI_ENVIRONMENT` から渡し、本番では外せるようにする）。Kuzilaを手元で動かす開発時だけ `COZENI_API_ORIGIN` で差し替える。例は設定値をすべて環境変数から読むが、商品IDとリンクは定数にしてよい。再入場先（メールアドレス入力画面）は設定不要で、`checkEntitlement()` の拒否応答に含まれる `result.enterUrl` をそのまま使う。
+1. 商品IDと購入リンクは、CLI（`npx kuzila products create` / `link`）の出力をコードに直接書く。購入ボタンは購入リンクへの `<a>` でよい。サーバー設定から読むのは `KUZILA_SITE_ORIGIN`（自サイトのオリジン）だけで、APIオリジンは本番の `https://api.kuzila.jp` を使う。`status` の `data.environment` が `sandbox` なら `createCustomerClient({ environment: "sandbox" })` でサンドボックスにつなぐ（環境変数 `KUZILA_ENVIRONMENT` から渡し、本番では外せるようにする）。Kuzilaを手元で動かす開発時だけ `KUZILA_API_ORIGIN` で差し替える。例は設定値をすべて環境変数から読むが、商品IDとリンクは定数にしてよい。再入場先（メールアドレス入力画面）は設定不要で、`checkEntitlement()` の拒否応答に含まれる `result.enterUrl` をそのまま使う。
 2. 購入後URLで受けた `cozeni_code` は、**そのURLのまま**サーバーで `exchangeHandoff()` に渡す（別のURLを挟まない）。`customerCookie()` の値を `Set-Cookie` に設定し、信頼済みsite originを使って、`cozeni_code` だけを除いた同じURLへ303で戻す。交換の結果は、秘密を含まない1回だけのCookie `cozeni_handoff`（`ok`・`invalid_code`・`unavailable`、60秒、HttpOnly、SameSite=Lax、HTTPSならSecure）で次の要求へ伝える（4を参照）。交換に失敗しても同じURLへ戻し、既存の購入者Cookieは変えない。`kuzila test-purchase` はこの形（同じURLへの303と `cozeni_customer` の設定）を確かめる。
 3. 保護ページと各データ入口で `checkEntitlement()` を呼ぶ。受信CookieはSDKへ渡せるが、SDKがKuzilaへ転送するのは `cozeni_customer` だけである。HTMLを返すページ入口では、拒否結果を `enterRedirectResponse(result, productId)`（`@nulogic/kuzila-sdk`）へ渡すと、`result.enterUrl` が実際に問い合わせた`productId`を指しているときだけWeb標準Responseの303リダイレクトを得られる。JSON APIを返す入口ではこの関数を使わず、`enterUrl` はJSON本文（`enter_url`として）へ含めるだけにしてリダイレクトしない（fetchの呼び出し元をHTMLへ飛ばさないため）。
 4. **無限リダイレクトの回避**: Cookie `cozeni_handoff` が付いた要求では、`enterUrl`があっても再リダイレクトせず拒否画面に留め、その応答でCookieを消す（`Max-Age=0`）。実装は [`examples/javascript-server/web-handler.mjs`](../../../examples/javascript-server/web-handler.mjs) の `members()` を正本にする。
@@ -23,7 +23,7 @@ ExpressやFastify等で独自Requestを使う場合は、必要なmethod・URL�
 
 ## 機能フラグ
 
-アプリの機能を購入者だけに開くときは、サーバーで `createManagementClient({ apiKey: process.env.COZENI_API_KEY, environment })`（サンドボックスのキーは `COZENI_ENVIRONMENT=sandbox` と組）の `createCheckout({ productId, email })` と `hasFeatureFlag({ email, productId })` を使う（Next.js は [nextjs.md](nextjs.md) の「7. 機能フラグ」）。
+アプリの機能を購入者だけに開くときは、サーバーで `createManagementClient({ apiKey: process.env.KUZILA_API_KEY, environment })`（サンドボックスのキーは `KUZILA_ENVIRONMENT=sandbox` と組）の `createCheckout({ productId, email })` と `hasFeatureFlag({ email, productId })` を使う（Next.js は [nextjs.md](nextjs.md) の「7. 機能フラグ」）。
 
 - キーは利用者が発行（権限は「購入画面を作る」「購入者の機能フラグを確かめる」）してサーバーの環境変数だけに入れる。ブラウザに渡さず、値を読まない・書かない。ログインとメールアドレスの本人確認が無いサイトでは使わない。
 - 機能の画面と機能の API の両方で `hasFeatureFlag` を呼び、`granted` が false なら API は 403 を返す。設定値（`metadata`）と上限はサーバーで扱う。
