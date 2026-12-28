@@ -1,3 +1,4 @@
+// 共通SDKとCLIを、Next.jsに頼らないNodeNextの解決で型検査する（src/next.ts は tsconfig.json で見る）。
 {
   "extends": "./tsconfig.json",
   "compilerOptions": { "module": "NodeNext", "moduleResolution": "NodeNext" },
