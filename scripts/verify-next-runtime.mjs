@@ -38,11 +38,11 @@ async function freePort() {
 }
 
 /**
- * Cozeni外部APIの権利確認・ハンドオフ交換だけを模した最小モック。
+ * Kuzila外部APIの権利確認・ハンドオフ交換だけを模した最小モック。
  * Cookieの`cozeni_customer`値をそのままシナリオ切り替えのキーとして使う
  * （テストのfetchが任意のCookie値を送れるため、実際の購入者トークンとは無関係）。
  */
-function createMockCozeniApi(origin) {
+function createMockKuzilaApi(origin) {
   return createServer((request, response) => {
     const chunks = [];
     request.on("data", (chunk) => chunks.push(chunk));
@@ -210,7 +210,7 @@ async function verifyUnreachableApi(directory, variant) {
 async function verifyMockedApi(directory, variant) {
   const apiPort = await freePort();
   const apiOrigin = `http://127.0.0.1:${apiPort}`;
-  const mockApi = createMockCozeniApi(apiOrigin);
+  const mockApi = createMockKuzilaApi(apiOrigin);
   await new Promise((resolve) => mockApi.listen(apiPort, "127.0.0.1", resolve));
   const enterUrl = `${apiOrigin}/enter?product_id=${productId}`;
   try {
@@ -320,7 +320,7 @@ const variants = [
 let packedName = "";
 for (const variant of variants) {
   const { packed, consumer, cleanup } = await prepareExampleConsumer(
-    "cozeni-runtime-check-",
+    "kuzila-runtime-check-",
     variant,
   );
   packedName = `${packed.name}@${packed.version}`;

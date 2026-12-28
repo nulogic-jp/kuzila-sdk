@@ -24,7 +24,7 @@ const packageJson = JSON.parse(
 );
 const expectedVersion =
   process.env.COZENI_EXPECTED_PACKAGE_VERSION ?? packageJson.version;
-const temporary = await mkdtemp(join(tmpdir(), "cozeni-package-check-"));
+const temporary = await mkdtemp(join(tmpdir(), "kuzila-package-check-"));
 
 const requiredFiles = [
   "dist/index.js",

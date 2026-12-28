@@ -4,9 +4,6 @@
     "MIGRATION.md": {
       "display": 4
     },
-    "SECURITY.md": {
-      "legacy": 2
-    },
     "reserved/cozeni/README.md": {
       "legacy": 3
     },
@@ -24,11 +21,10 @@
     "scripts/forbidden-content.mjs": {
       "domain": 1,
       "legacy": 1,
-      "display": 3
+      "display": 2
     },
     "scripts/verify-next-runtime.mjs": {
-      "legacy": 2,
-      "display": 1
+      "legacy": 2
     },
     "scripts/verify-package.mjs": {
       "legacy": 1,

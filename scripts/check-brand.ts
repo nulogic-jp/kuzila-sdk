@@ -281,7 +281,7 @@ export function isKeepSource(file: string): boolean {
 }
 
 /** 導入の手順と例。利用者と利用者のAIが読むので、新しい名前で書く。 */
-const DOCUMENT_PREFIXES = ["skills/", "examples/"];
+const DOCUMENT_PREFIXES = ["skills/", "examples/", "SECURITY.md"];
 /** 旧名の環境変数・公開名・保存先。Cookie・クエリ・キーの接頭辞は含めない。 */
 const LEGACY_NAME =
   /COZENI_[A-Z]|CozeniError|cozeniProxy|(?:handle|clear)CozeniHandoff|(?:\.config|XDG_CONFIG_HOME)\/cozeni/;
