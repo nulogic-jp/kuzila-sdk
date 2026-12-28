@@ -11,12 +11,6 @@
     "SECURITY.md": {
       "legacy": 2
     },
-    "examples/javascript-server/web-handler.mjs": {
-      "display": 2
-    },
-    "examples/javascript-server/web-handler.test.mjs": {
-      "display": 2
-    },
     "reserved/cozeni/README.md": {
       "legacy": 3
     },

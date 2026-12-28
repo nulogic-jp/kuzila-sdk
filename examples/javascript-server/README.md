@@ -29,7 +29,7 @@ node examples/javascript-server/node-server.mjs
 
 商品登録用の `COZENI_API_KEY` は、このサーバープロセスやブラウザーへ渡さないでください。管理処理を同じバックエンドへ追加する場合も、APIキーをHTML、公開環境変数、クライアントbundle、ログへ含めません。
 
-商品に登録するアクセスURLは `https://自サイト/members` とします。Kuzilaから `cozeni_code` 付きで戻ると、内部handoff routeへ転送し、コードを購入者tokenへ交換してからコードなしの `/members` へ戻します。
+商品に登録するアクセスURLは `https://自サイト/members` とします。Kuzilaから `cozeni_code` 付きで戻ると、`/members` のままコードを購入者tokenへ交換し、コードを除いた同じURLへ303で戻します。交換の結果は1回だけ使う `cozeni_handoff` Cookie（`ok`・`invalid_code`・`unavailable`、60秒）で伝え、次の要求では拒否されても再入場の画面へ自動で移動しません。
 
 SDKのsource checkoutにはNode.js標準test runner用の回帰テストがあります。テストコードは配布packageには含めません。
 

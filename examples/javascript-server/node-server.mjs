@@ -33,8 +33,11 @@ export function createNodeServer(config, dependencies) {
       const response = await handle(request);
       const headers = {};
       response.headers.forEach((value, name) => {
-        headers[name] = value;
+        if (name !== "set-cookie") headers[name] = value;
       });
+      // Set-Cookieは複数付くことがあるため、まとめずに配列で渡す。
+      const cookies = response.headers.getSetCookie();
+      if (cookies.length > 0) headers["set-cookie"] = cookies;
       outgoing.writeHead(response.status, headers);
       outgoing.end(Buffer.from(await response.arrayBuffer()));
     } catch {
