@@ -2,9 +2,9 @@
 // CLI が受け取ったワンタイムコードで開発サーバーの限定ページに入れることを確かめ、返金する（V-22・V-26）。
 // ワンタイムコードと購入者の Cookie は、どの出力・エラーにも含めない。
 import {
-  CozeniError,
   failure,
   isLoopback,
+  KuzilaError,
   record,
   type Send,
 } from "../transport.js";
@@ -305,7 +305,7 @@ async function checkEntry(
     return {
       entered: false,
       reason: "handoff_not_handled",
-      hint: "サイトが `?cozeni_code=` を処理していません。proxy.ts（または middleware）で cozeniProxy / handleCozeniHandoff を使っているか、matcher が限定ページを含むか確かめてください。",
+      hint: "サイトが `?cozeni_code=` を処理していません。proxy.ts（または middleware）で kuzilaProxy / handleKuzilaHandoff（旧名の cozeniProxy / handleCozeniHandoff も同じ）を使っているか、matcher が限定ページを含むか確かめてください。",
     };
   const mark = jar.get("cozeni_handoff");
   if (mark === "invalid_code" || mark === "unavailable")
@@ -314,8 +314,8 @@ async function checkEntry(
       reason: mark === "invalid_code" ? "invalid_code" : "handoff_unavailable",
       hint:
         mark === "invalid_code"
-          ? "サイトがコードを交換できませんでした。サイトの環境変数に COZENI_ENVIRONMENT=sandbox が設定され、開発サーバーを再起動したか確かめてください。"
-          : "サイトから Kuzila に接続できませんでした。開発サーバーのネットワークと、COZENI_API_ORIGIN・COZENI_ENVIRONMENT の設定を確かめてください。",
+          ? "サイトがコードを交換できませんでした。サイトの環境変数に KUZILA_ENVIRONMENT=sandbox（旧名 COZENI_ENVIRONMENT）が設定され、開発サーバーを再起動したか確かめてください。"
+          : "サイトから Kuzila に接続できませんでした。開発サーバーのネットワークと、KUZILA_API_ORIGIN・KUZILA_ENVIRONMENT（旧名 COZENI_）の設定を確かめてください。",
     };
   // 印は無限リダイレクトの停止用で、確認には要らない。付けたままだと、権利が無くても
   // requireEntitlement がリダイレクトせず200の拒否表示を返し、入れたかどうかを区別できない。
@@ -329,7 +329,7 @@ async function checkEntry(
     return {
       entered: false,
       reason: "host_mismatch",
-      hint: `サイトが別のホスト（${target.hostname}）へ戻しました。購入者の Cookie はホスト単位のため、確認できません。COZENI_SITE_ORIGIN と --site-origin のホストを揃えてください（Next.js 15 では localhost に揃えます）。`,
+      hint: `サイトが別のホスト（${target.hostname}）へ戻しました。購入者の Cookie はホスト単位のため、確認できません。KUZILA_SITE_ORIGIN（旧名 COZENI_SITE_ORIGIN）と --site-origin のホストを揃えてください（Next.js 15 では localhost に揃えます）。`,
     };
   if (
     response.status !== 303 ||
@@ -342,7 +342,7 @@ async function checkEntry(
     return {
       entered: false,
       reason: "unexpected_redirect",
-      hint: "コードを除いた同じURLへ 303 で戻る想定でしたが、そうなりませんでした。ログイン画面など別のページへ送られていないか、COZENI_SITE_ORIGIN が開発サーバーのアドレスと一致しているかを確かめてください。",
+      hint: "コードを除いた同じURLへ 303 で戻る想定でしたが、そうなりませんでした。ログイン画面など別のページへ送られていないか、KUZILA_SITE_ORIGIN（旧名 COZENI_SITE_ORIGIN）が開発サーバーのアドレスと一致しているかを確かめてください。",
     };
   if (!jar.get("cozeni_customer"))
     return {
@@ -570,7 +570,7 @@ export async function testPurchase(
       .send(Math.min(REQUEST_TIMEOUT_MS, remaining))(base, "POST")
       .catch((error: unknown) => {
         // 期限で打ち切ったタイムアウトだけ待ちとして返す（終了コード6）。即時の通信失敗は5のまま。
-        if (clipped && error instanceof CozeniError && error.code === "timeout")
+        if (clipped && error instanceof KuzilaError && error.code === "timeout")
           throw pending();
         throw convert(error, {
           apiOrigin: current.apiOrigin,

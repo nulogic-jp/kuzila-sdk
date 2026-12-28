@@ -36,9 +36,9 @@ export function switchesToProduction(
 export const SWITCHED_NEXT_STEP = [
   "既定の接続先を本番に切り替えました。以後の `npx kuzila` は本番につながります。",
   "テストで確定した商品名・価格・限定にする内容のまま、本番で同じ内容の商品を作ります（利用者に聞き直さない。同じ内容の商品が本番にあれば、作らずにそれが返ります）。",
-  '`npx kuzila products create --name "<商品名>" --price <円> --access-url "<本番のサイトのアドレス>/<限定ページのパス>" --yes --json` を実行し、コード中の商品IDと購入リンクを本番のものに差し替え、`COZENI_ENVIRONMENT` を外してください。',
+  '`npx kuzila products create --name "<商品名>" --price <円> --access-url "<本番のサイトのアドレス>/<限定ページのパス>" --yes --json` を実行し、コード中の商品IDと購入リンクを本番のものに差し替え、`KUZILA_ENVIRONMENT`（旧名の `COZENI_ENVIRONMENT` を設定していれば、それも）を外してください。',
   "本番では決済を試さず、購入していない状態で限定ページが Kuzila の入場画面（enter_url）へリダイレクトされるところまでを確かめ、報告します。",
-  "機能フラグの商品なら、`--access-url` の代わりに `--feature` と同じ `--metadata` で作り、利用者に本番の開発者設定でキーの発行と本番の環境変数 `COZENI_API_KEY` への設定を頼みます（`COZENI_ENVIRONMENT` は外す）。本番ではテスト購入をせず、購入していないユーザーで機能の API が 403 になるところまでを確かめます。",
+  "機能フラグの商品なら、`--access-url` の代わりに `--feature` と同じ `--metadata` で作り、利用者に本番の開発者設定でキーの発行と本番の環境変数 `KUZILA_API_KEY` への設定を頼みます（`KUZILA_ENVIRONMENT` と旧名の `COZENI_ENVIRONMENT` は外す）。本番ではテスト購入をせず、購入していないユーザーで機能の API が 403 になるところまでを確かめます。",
 ].join("\n");
 
 /** 切り替えの案内。サンドボックスに返金していない機能フラグのテスト購入があれば、先にその返金を頼む。 */
@@ -160,7 +160,7 @@ export async function switchToProduction(
     });
   }
   if (actual !== profile.expectedCreatorId)
-    throw creatorMismatch(profile, actual, current.source);
+    throw creatorMismatch(profile, actual, current.source, current.keyName);
   const changed = previous !== "production";
   const nextStep = await switchedNextStep(store);
   if (changed && !(await setDefaultToProduction(store, actual)))

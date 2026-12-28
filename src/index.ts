@@ -1,8 +1,8 @@
 import {
   type ClientOptions,
-  CozeniError,
   failure,
   isLoopback,
+  KuzilaError,
   knownCheckoutOrigin,
   type ManagementClientOptions,
   origin,
@@ -16,7 +16,7 @@ export type {
   Environment,
   ManagementClientOptions,
 } from "./transport.js";
-export { CozeniError } from "./transport.js";
+export { CozeniError, KuzilaError } from "./transport.js";
 
 export type Scope =
   | "products:read"
@@ -285,13 +285,13 @@ function validCheckoutUrl(
 }
 function identifier(id: string): string {
   if (!id || id.length > 200 || id === "." || id === "..")
-    throw new CozeniError("invalid_input");
+    throw new KuzilaError("invalid_input");
   return encodeURIComponent(id);
 }
 function emailInput(email: string): string {
   // 形式の検査はAPI側で行う。明らかな誤りだけ送信前に止める。
   if (typeof email !== "string" || !email.trim() || email.length > 254)
-    throw new CozeniError("invalid_input");
+    throw new KuzilaError("invalid_input");
   return email;
 }
 function metadataValue(value: unknown): FeatureFlagMetadata | undefined {
@@ -314,7 +314,7 @@ function customerState(data: unknown, status: number): CustomerState {
     (data.customer_id !== null && typeof data.customer_id !== "string") ||
     !Array.isArray(data.feature_flags)
   )
-    throw new CozeniError("invalid_response", status);
+    throw new KuzilaError("invalid_response", status);
   const featureFlags = data.feature_flags.map((flag: unknown) => {
     const metadata = record(flag) ? metadataValue(flag.metadata) : undefined;
     if (
@@ -324,7 +324,7 @@ function customerState(data: unknown, status: number): CustomerState {
       typeof flag.granted_at !== "string" ||
       !metadata
     )
-      throw new CozeniError("invalid_response", status);
+      throw new KuzilaError("invalid_response", status);
     return {
       productId: flag.product_id,
       benefitId: flag.benefit_id,
@@ -336,7 +336,7 @@ function customerState(data: unknown, status: number): CustomerState {
 }
 export function createManagementClient(options: ManagementClientOptions) {
   if (!options.apiKey || /\s/.test(options.apiKey))
-    throw new CozeniError("invalid_input");
+    throw new KuzilaError("invalid_input");
   const send = transport(options, options.apiKey);
   // 購入画面のURLを照合する購入者面のオリジン（既知の環境のときだけ）。
   const checkoutOrigin = knownCheckoutOrigin(resolveApiOrigin(options));
@@ -349,7 +349,7 @@ export function createManagementClient(options: ManagementClientOptions) {
     const { response, data } = await send(path, method, body, extra);
     if (!response.ok) throw failure(response, data);
     if (!record(data))
-      throw new CozeniError("invalid_response", response.status);
+      throw new KuzilaError("invalid_response", response.status);
     return data as T;
   }
   async function getCustomerState(input: {
@@ -362,7 +362,7 @@ export function createManagementClient(options: ManagementClientOptions) {
     });
     if (!response.ok) throw failure(response, data);
     if (response.status !== 200)
-      throw new CozeniError("invalid_response", response.status);
+      throw new KuzilaError("invalid_response", response.status);
     return customerState(data, response.status);
   }
   return {
@@ -387,7 +387,7 @@ export function createManagementClient(options: ManagementClientOptions) {
           !settings?.idempotencyKey ||
           !/^[\x21-\x7E]{1,128}$/.test(settings.idempotencyKey)
         )
-          throw new CozeniError("invalid_input");
+          throw new KuzilaError("invalid_input");
         return request<Product>("/products", "POST", input, {
           "Idempotency-Key": settings.idempotencyKey,
         });
@@ -399,7 +399,7 @@ export function createManagementClient(options: ManagementClientOptions) {
       // unsupported_image_typeをそのまま返す）。
       putImage: async (productId: string, file: Blob) => {
         const path = `/products/${identifier(productId)}/image`;
-        if (!(file instanceof Blob)) throw new CozeniError("invalid_input");
+        if (!(file instanceof Blob)) throw new KuzilaError("invalid_input");
         const form = new FormData();
         form.append("file", file);
         return request<Product>(path, "PUT", form);
@@ -431,7 +431,7 @@ export function createManagementClient(options: ManagementClientOptions) {
         !input.productId ||
         input.productId.length > 200
       )
-        throw new CozeniError("invalid_input");
+        throw new KuzilaError("invalid_input");
       const email = emailInput(input.email);
       const { response, data } = await send("/checkout/sessions", "POST", {
         product_id: input.productId,
@@ -444,12 +444,12 @@ export function createManagementClient(options: ManagementClientOptions) {
         typeof data.checkout_id !== "string" ||
         typeof data.expires_at !== "string"
       )
-        throw new CozeniError("invalid_response", response.status);
+        throw new KuzilaError("invalid_response", response.status);
       const url = validCheckoutUrl(data.url, {
         origin: checkoutOrigin,
         checkoutId: data.checkout_id,
       });
-      if (!url) throw new CozeniError("invalid_response", response.status);
+      if (!url) throw new KuzilaError("invalid_response", response.status);
       return {
         checkoutId: data.checkout_id,
         url: url.href,
@@ -469,7 +469,7 @@ export function createManagementClient(options: ManagementClientOptions) {
         !input.productId ||
         input.productId.length > 200
       )
-        throw new CozeniError("invalid_input");
+        throw new KuzilaError("invalid_input");
       const state = await getCustomerState({ email: input.email });
       const flag = state.featureFlags.find(
         (item) => item.productId === input.productId,
@@ -509,10 +509,10 @@ export function createCustomerClient(options: ClientOptions) {
       input: { cookieHeader?: string; creatorId?: string } = {},
     ): Promise<{ url: string }> {
       if (input.creatorId !== undefined && !CREATOR_ID.test(input.creatorId))
-        throw new CozeniError("invalid_input");
+        throw new KuzilaError("invalid_input");
       // 認証が必須のAPIなので、Cookieが無ければ呼ばない（結果は必ず401になる）。
       const token = customerToken(input.cookieHeader);
-      if (!token) throw new CozeniError("no_session");
+      if (!token) throw new KuzilaError("no_session");
       const { response, data } = await send(
         "/customer/portal-link",
         "POST",
@@ -523,7 +523,7 @@ export function createCustomerClient(options: ClientOptions) {
         const error = failure(response, data);
         // no_sessionは401との組でだけ認める（契約外の状態を未入場として扱わない）。
         if (error.code === "no_session" && response.status !== 401)
-          throw new CozeniError("invalid_response", response.status);
+          throw new KuzilaError("invalid_response", response.status);
         throw error;
       }
       const url = record(data)
@@ -532,11 +532,11 @@ export function createCustomerClient(options: ClientOptions) {
             creatorId: input.creatorId,
           })
         : undefined;
-      if (!url) throw new CozeniError("invalid_response", response.status);
+      if (!url) throw new KuzilaError("invalid_response", response.status);
       return { url: url.href };
     },
     async exchangeHandoff(code: string): Promise<{ token: string }> {
-      if (!code || code.length > 128) throw new CozeniError("invalid_input");
+      if (!code || code.length > 128) throw new KuzilaError("invalid_input");
       const { response, data } = await send(
         "/customer/handoff/exchange",
         "POST",
@@ -548,7 +548,7 @@ export function createCustomerClient(options: ClientOptions) {
         typeof data.token !== "string" ||
         !/^[a-zA-Z0-9._-]{1,8192}$/.test(data.token)
       )
-        throw new CozeniError("invalid_response", response.status);
+        throw new KuzilaError("invalid_response", response.status);
       return { token: data.token };
     },
     async checkEntitlement(input: {
@@ -612,12 +612,12 @@ export function trustedSiteUrl(siteOrigin: string, path: string): URL {
   const base = origin(siteOrigin);
   const result = new URL(path, base);
   if (result.origin !== base.origin || result.username || result.password)
-    throw new CozeniError("invalid_input");
+    throw new KuzilaError("invalid_input");
   return result;
 }
 export function customerCookie(token: string, siteOrigin: string): string {
   if (!/^[a-zA-Z0-9._-]{1,8192}$/.test(token))
-    throw new CozeniError("invalid_input");
+    throw new KuzilaError("invalid_input");
   return `cozeni_customer=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=604800${origin(siteOrigin).protocol === "https:" ? "; Secure" : ""}`;
 }
 export function clearCustomerCookie(siteOrigin: string): string {

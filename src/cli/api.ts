@@ -3,12 +3,13 @@
 import { createManagementClient } from "../index.js";
 import {
   CHECKOUT_ORIGINS,
-  CozeniError,
   canonicalOrigin,
+  KuzilaError,
   origin,
   type Send,
   transport,
 } from "../transport.js";
+import { envName, envValue } from "./environment.js";
 import { CliError } from "./errors.js";
 import { CLI, INIT_CLI } from "./invocation.js";
 import {
@@ -30,7 +31,7 @@ export const SANDBOX_CHECKOUT_ORIGIN = CHECKOUT_ORIGINS.sandbox;
 
 /**
  * 接続先を固定するプロファイル。名前はサーバーが返す environment と同じにする。
- * 上書きを受け付けないので、古い COZENI_API_ORIGIN などで別の環境につながらない。
+ * 上書きを受け付けないので、古い KUZILA_API_ORIGIN などで別の環境につながらない。
  */
 const FIXED_PROFILES: Record<
   string,
@@ -102,7 +103,7 @@ function normalized(value: string, label: string): string {
 
 /**
  * --profile を省略したら config.json の default_profile、無ければ production を使う。
- * production・sandbox の接続先は固定する。それ以外は、指定 → COZENI_API_ORIGIN → config.json の順に決める。
+ * production・sandbox の接続先は固定する。それ以外は、指定 → KUZILA_API_ORIGIN → config.json の順に決める。
  */
 export function resolveProfile(
   options: { profile?: string; "api-origin"?: string; "app-origin"?: string },
@@ -126,13 +127,14 @@ export function resolveProfile(
       ? { expectedCreatorId: saved.expected_creator_id }
       : {}),
   };
-  // 旧ドメインの値（古い COZENI_API_ORIGIN など）は新ドメインとして扱う。
-  const rawApi = options["api-origin"] ?? env.COZENI_API_ORIGIN;
+  // 旧ドメインの値（古い KUZILA_API_ORIGIN など）は新ドメインとして扱う。
+  const rawApi = options["api-origin"] ?? envValue(env, "API_ORIGIN");
+  const originName = envName(env, "API_ORIGIN");
   const rawApp = options["app-origin"];
   const api =
     rawApi === undefined
       ? undefined
-      : canonicalOrigin(normalized(rawApi, "--api-origin / COZENI_API_ORIGIN"));
+      : canonicalOrigin(normalized(rawApi, `--api-origin / ${originName}`));
   const app =
     rawApp === undefined
       ? undefined
@@ -148,7 +150,7 @@ export function resolveProfile(
         "invalid_input",
         `${name} プロファイルの接続先は変更できません。`,
         {
-          hint: "--api-origin / --app-origin / COZENI_API_ORIGIN を外してください。別の環境へ接続する場合は --profile で別のプロファイルを指定します。",
+          hint: `--api-origin / --app-origin / ${originName} を外してください。別の環境へ接続する場合は --profile で別のプロファイルを指定します。`,
         },
       );
     return {
@@ -205,13 +207,15 @@ export function assertKeyEnvironment(
   profile: Profile,
   apiKey: string,
   source: "env" | "saved" | "login",
+  // source が "env" のときに名指しする環境変数の名前。
+  keyName = "KUZILA_API_KEY",
 ): void {
   const actual = keyEnvironment(apiKey);
   if (!profile.fixed || actual === undefined || actual === profile.name) return;
   const target = actual === "sandbox" ? "サンドボックス" : "本番";
   const hint =
     source === "env"
-      ? `--profile ${actual} を付けてください。${profileLabel(profile)}で使う場合は、COZENI_API_KEY を${profileLabel(profile)}のキーに替えてください。`
+      ? `--profile ${actual} を付けてください。${profileLabel(profile)}で使う場合は、${keyName} を${profileLabel(profile)}のキーに替えてください。`
       : `${CLI} login${profileSuffix(profile)} でログインし直してください。`;
   throw new CliError(
     "environment_mismatch",
@@ -228,13 +232,15 @@ export interface Session {
   apiOrigin: string;
   appOrigin?: string;
   source: "env" | "saved";
+  /** source が "env" のときに名指しする環境変数の名前。 */
+  keyName: string;
   credential?: Credential;
   client: ReturnType<typeof createManagementClient>;
   /** 管理クライアントに無いAPI（テスト購入など）を、同じキー・接続先で呼ぶ。 */
   send(timeoutMs?: number): Send;
 }
 
-/** 管理APIを呼ぶためのキーを決める。COZENI_API_KEYは保存済みの認証情報より優先する。 */
+/** 管理APIを呼ぶためのキーを決める。KUZILA_API_KEY（旧名 COZENI_API_KEY）は保存済みの認証情報より優先する。 */
 export async function session(
   profile: Profile,
   store: Store,
@@ -242,7 +248,8 @@ export async function session(
   fetch: typeof globalThis.fetch,
   now: number,
 ): Promise<Session> {
-  const envKey = env.COZENI_API_KEY?.trim();
+  const envKey = envValue(env, "API_KEY");
+  const keyName = envName(env, "API_KEY");
   // 環境変数のキーで接続先も決まっているなら、保存ファイルを読まない
   // （壊れた・権限の緩い保存ファイルで、CIなどの実行が止まらないようにする）。
   const saved =
@@ -257,7 +264,7 @@ export async function session(
     if (!resolved)
       throw new CliError(
         "invalid_input",
-        "COZENI_API_KEY を送る接続先が決まっていません。",
+        `${keyName} を送る接続先が決まっていません。`,
         { hint: "--api-origin で接続先を指定してください。" },
       );
     apiOrigin = resolved;
@@ -271,7 +278,7 @@ export async function session(
     if (Date.parse(saved.expires_at) <= now) throw expired(profile);
     apiKey = saved.api_key;
   }
-  assertKeyEnvironment(profile, apiKey, envKey ? "env" : "saved");
+  assertKeyEnvironment(profile, apiKey, envKey ? "env" : "saved", keyName);
   const credential = envKey ? undefined : saved;
   const appOrigin = profile.appOrigin ?? saved?.app_origin;
   let client: Session["client"];
@@ -285,7 +292,7 @@ export async function session(
   } catch {
     throw new CliError("invalid_input", "APIキーの形式が正しくありません。", {
       hint: envKey
-        ? "COZENI_API_KEY の値を確認してください。"
+        ? `${keyName} の値を確認してください。`
         : `${CLI} login${profileSuffix(profile)} を実行し直してください。`,
     });
   }
@@ -294,6 +301,7 @@ export async function session(
     apiOrigin,
     appOrigin,
     source: envKey ? "env" : "saved",
+    keyName,
     credential,
     client,
     send: (timeoutMs = TIMEOUT_MS) =>
@@ -306,6 +314,7 @@ export function creatorMismatch(
   profile: Profile,
   actual: string,
   source: "login" | "saved" | "env",
+  keyName = "KUZILA_API_KEY",
 ): CliError {
   const expected = profile.expectedCreatorId ?? "";
   const login = `${CLI} login${profileSuffix(profile)}`;
@@ -315,7 +324,7 @@ export function creatorMismatch(
       : `使おうとしたキーは別のアカウント（${actual}）のものです。この導入で使うアカウントは ${expected} です。`;
   const hint =
     source === "env"
-      ? "環境変数 COZENI_API_KEY を外すか、正しいアカウントのキーに替えてから、同じコマンドを再実行してください。"
+      ? `環境変数 ${keyName} を外すか、正しいアカウントのキーに替えてから、同じコマンドを再実行してください。`
       : `ブラウザで Kuzila の正しいアカウント（${expected}）にログインし直してから、${login} からやり直してください。`;
   return new CliError("creator_mismatch", text, {
     hint,
@@ -345,7 +354,12 @@ export async function verifyCreator(
     }
   }
   if (actual !== expected)
-    throw creatorMismatch(current.profile, actual, current.source);
+    throw creatorMismatch(
+      current.profile,
+      actual,
+      current.source,
+      current.keyName,
+    );
 }
 
 function expired(profile: Profile): CliError {
@@ -379,7 +393,7 @@ export function convert(
   },
 ): CliError {
   if (error instanceof CliError) return error;
-  if (!(error instanceof CozeniError))
+  if (!(error instanceof KuzilaError))
     return new CliError("internal", "想定外のエラーで中断しました。");
   const details: Record<string, unknown> = {};
   if (error.requestId) details.request_id = error.requestId;
@@ -404,9 +418,9 @@ export function convert(
       if (context.session?.source === "env")
         return new CliError(
           "login_required",
-          "COZENI_API_KEY のキーが無効か、期限が切れています。",
+          `${context.session.keyName} のキーが無効か、期限が切れています。`,
           {
-            hint: `COZENI_API_KEY を環境変数から外して ${login}`,
+            hint: `${context.session.keyName} を環境変数から外して ${login}`,
             details,
           },
         );

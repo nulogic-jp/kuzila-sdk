@@ -849,12 +849,12 @@ describe("test-purchase", () => {
     );
     expect(t.calls.some((call) => call.url === refund)).toBe(false);
   });
-  it("コードを交換できなければ COZENI_ENVIRONMENT を案内する", async () => {
+  it("コードを交換できなければ KUZILA_ENVIRONMENT を案内する", async () => {
     const t = cli(api({ site: site({ handoff: "invalid_code" }) }));
     const { code } = await t.run(...args);
     expect(code).toBe(4);
     expect(t.parsed().error.reason).toBe("invalid_code");
-    expect(t.parsed().error.hint).toContain("COZENI_ENVIRONMENT=sandbox");
+    expect(t.parsed().error.hint).toContain("KUZILA_ENVIRONMENT=sandbox");
   });
   it("開発サーバーに届かなければ、コードを含めずに案内する", async () => {
     const t = cli(

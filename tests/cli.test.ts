@@ -938,6 +938,28 @@ describe("認証とエラーの案内", () => {
       "Bearer cozeni_env_secret",
     );
   });
+  it.each([
+    ["新だけ", { KUZILA_API_KEY: "new" }, "new"],
+    ["旧だけ", { COZENI_API_KEY: "old" }, "old"],
+    ["両方なら新", { KUZILA_API_KEY: "new", COZENI_API_KEY: "old" }, "new"],
+    ["新が空なら旧", { KUZILA_API_KEY: "", COZENI_API_KEY: "old" }, "old"],
+  ])("環境変数のキー：%s", async (_, env, used) => {
+    const t = cli(() => json(account), { env });
+    expect((await t.run("whoami", "--json")).code).toBe(0);
+    expect(t.calls[0]?.headers.get("Authorization")).toBe(`Bearer ${used}`);
+  });
+  it.each([
+    ["新だけ", { KUZILA_API_ORIGIN: "https://api-sandbox.kuzila.jp" }],
+    ["旧だけ", { COZENI_API_ORIGIN: "https://api-sandbox.kuzila.jp" }],
+  ])(
+    "接続先の指定が固定プロファイルと違えば、使った側の名前で案内する：%s",
+    async (_, env) => {
+      const t = cli(() => json(account), { env });
+      expect((await t.run("whoami", "--json")).code).toBe(2);
+      expect(t.parsed().error.hint).toContain(Object.keys(env)[0]);
+      expect(t.calls).toHaveLength(0);
+    },
+  );
   it("未ログインなら終了コード3", async () => {
     const t = cli(() => json(account));
     expect((await t.run("whoami", "--json")).code).toBe(3);
@@ -1386,7 +1408,7 @@ describe("products", () => {
       const post = t.calls.find((call) => call.method === "POST");
       expect(post?.headers.get("Idempotency-Key")).toBe("fixed-key-0001");
     });
-    it("作成の next_step は開発者設定のURLと COZENI_API_KEY を含み、キーの値を含まない", async () => {
+    it("作成の next_step は開発者設定のURLと KUZILA_API_KEY を含み、キーの値を含まない", async () => {
       await saveLogin();
       const t = cli(featureServer());
       await t.run(...featureArgs, "--yes", "--json");
@@ -1394,14 +1416,15 @@ describe("products", () => {
       expect(step).toContain(`${APP}/settings/developer`);
       expect(step).toContain("購入画面を作る");
       expect(step).toContain("購入者の機能フラグを確かめる");
-      expect(step).toContain("COZENI_API_KEY");
+      expect(step).toContain("KUZILA_API_KEY");
       expect(step).not.toContain("COZENI_ENVIRONMENT");
+      expect(step).not.toContain("KUZILA_ENVIRONMENT");
       expect(step).not.toContain(token.api_key);
       expect(checkout.url).toBe(link.url);
       const human = await cli(featureServer()).run(...featureArgs, "--yes");
       expect(human.out).toContain("購入ボタンには使わず");
     });
-    it("サンドボックスでは next_step に COZENI_ENVIRONMENT=sandbox も案内する", async () => {
+    it("サンドボックスでは next_step に KUZILA_ENVIRONMENT=sandbox も案内する", async () => {
       await saveLogin();
       const t = cli(
         featureServer({
@@ -1411,7 +1434,7 @@ describe("products", () => {
       // サンドボックスかどうかは、接続先のAPIが返す environment で決める。
       const result = await t.run(...featureArgs, "--yes", "--json");
       expect(result.code).toBe(0);
-      expect(t.parsed().data.next_step).toContain("COZENI_ENVIRONMENT=sandbox");
+      expect(t.parsed().data.next_step).toContain("KUZILA_ENVIRONMENT=sandbox");
     });
   });
   it("アーカイブ済みや内容の違う商品は重複とみなさない", async () => {

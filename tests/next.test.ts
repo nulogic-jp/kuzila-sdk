@@ -19,13 +19,18 @@ vi.mock("next/navigation", () => ({ redirect }));
 
 import {
   AccessDenied,
+  CozeniError,
   clearCozeniHandoff,
+  clearKuzilaHandoff,
   cozeniProxy,
   createCheckout,
   entitlement,
   getCustomerState,
   handleCozeniHandoff,
+  handleKuzilaHandoff,
   hasFeatureFlag,
+  KuzilaError,
+  kuzilaProxy,
   portalRedirect,
   requireEntitlement,
 } from "../src/next.js";
@@ -415,7 +420,7 @@ describe("portalRedirect(creatorId)", () => {
     // 引数は固定文の1つだけ（URL・コード・IDの値を足していない）。
     expect(err.mock.calls).toEqual([
       [
-        "[kuzila] 購入者ポータルへのリンクの応答を確認できませんでした。portalRedirect() に渡したクリエイターIDと、接続先の環境（COZENI_ENVIRONMENT）が合っているかを確認してください。",
+        "[kuzila] 購入者ポータルへのリンクの応答を確認できませんでした。portalRedirect() に渡したクリエイターIDと、接続先の環境（KUZILA_ENVIRONMENT）が合っているかを確認してください。",
       ],
     ]);
   });
@@ -552,9 +557,9 @@ describe("機能フラグの3関数（COZENI_API_KEYを環境変数から読む�
   const PUBLIC_KEY = `cozeni_sk_${"a".repeat(64)}`;
   const EMAIL = "hanako@example.com";
   const MISSING =
-    "[kuzila] COZENI_API_KEY が設定されていません。管理画面の開発者設定で発行したキーを、サーバーの環境変数に設定してください。";
+    "[kuzila] KUZILA_API_KEY が設定されていません。管理画面の開発者設定で発行したキーを、サーバーの環境変数に設定してください。";
   const BROWSER_KEY =
-    "[kuzila] NEXT_PUBLIC_COZENI_API_KEY はブラウザに渡ります。キーを消して失効させ、COZENI_API_KEY（NEXT_PUBLIC_ を付けない）に設定し直してください。";
+    "[kuzila] NEXT_PUBLIC_COZENI_API_KEY はブラウザに渡ります。キーを消して失効させ、KUZILA_API_KEY（NEXT_PUBLIC_ を付けない）に設定し直してください。";
   const state = {
     customer_id: "cus_1",
     feature_flags: [
@@ -722,5 +727,126 @@ describe("機能フラグの3関数（COZENI_API_KEYを環境変数から読む�
       status: 422,
     });
     expect(errorLog).not.toHaveBeenCalled();
+  });
+});
+
+describe("環境変数の新しい名前と旧名", () => {
+  const NEW_KEY = `kuzila_sk_${"c".repeat(64)}`;
+  const OLD_KEY = `cozeni_sk_${"d".repeat(64)}`;
+  const state = { customer_id: null, feature_flags: [] };
+  let errorLog: ReturnType<typeof vi.spyOn>;
+  beforeEach(() => {
+    for (const name of [
+      "API_KEY",
+      "ENVIRONMENT",
+      "API_ORIGIN",
+      "SITE_ORIGIN",
+    ]) {
+      vi.stubEnv(`KUZILA_${name}`, undefined);
+      vi.stubEnv(`COZENI_${name}`, undefined);
+    }
+    vi.stubEnv("NEXT_PUBLIC_KUZILA_API_KEY", undefined);
+    vi.stubEnv("NEXT_PUBLIC_COZENI_API_KEY", undefined);
+    errorLog = vi.spyOn(console, "error").mockImplementation(() => {});
+  });
+
+  // [状況, 新しい名前の値, 旧名の値, 使われる方]
+  const combinations = [
+    ["新だけ", "new", undefined, "new"],
+    ["旧だけ", undefined, "old", "old"],
+    ["両方なら新", "new", "old", "new"],
+    ["新が空なら旧", "  ", "old", "old"],
+  ] as const;
+  const pick = <T>(side: "new" | "old" | "  " | undefined, a: T, b: T) =>
+    side === "new" ? a : side === "old" ? b : side;
+
+  async function sent() {
+    api(() => json(state));
+    await getCustomerState({ email: "hanako@example.com" });
+    const [url, init] = fetch.mock.calls[0] as [string, RequestInit];
+    return { url, auth: new Headers(init.headers).get("Authorization") };
+  }
+
+  it.each(combinations)("APIキー：%s", async (_, current, legacy, used) => {
+    vi.stubEnv("KUZILA_API_KEY", pick(current, NEW_KEY, OLD_KEY) as string);
+    vi.stubEnv("COZENI_API_KEY", pick(legacy, NEW_KEY, OLD_KEY) as string);
+    expect((await sent()).auth).toBe(`Bearer ${pick(used, NEW_KEY, OLD_KEY)}`);
+  });
+
+  it.each(combinations)("環境：%s", async (_, current, legacy, used) => {
+    vi.stubEnv("KUZILA_API_KEY", NEW_KEY);
+    const value = (side: typeof current | typeof legacy) =>
+      pick(side, "sandbox", "production") as string;
+    vi.stubEnv("KUZILA_ENVIRONMENT", value(current));
+    vi.stubEnv("COZENI_ENVIRONMENT", value(legacy));
+    expect((await sent()).url).toContain(
+      used === "new" ? "api-sandbox.kuzila.jp" : "api.kuzila.jp",
+    );
+  });
+
+  it.each(combinations)("APIオリジン：%s", async (_, current, legacy, used) => {
+    vi.stubEnv("KUZILA_API_KEY", NEW_KEY);
+    const value = (side: typeof current | typeof legacy) =>
+      pick(side, "http://localhost:1111", "http://localhost:2222") as string;
+    vi.stubEnv("KUZILA_API_ORIGIN", value(current));
+    vi.stubEnv("COZENI_API_ORIGIN", value(legacy));
+    expect((await sent()).url).toContain(
+      used === "new" ? "localhost:1111" : "localhost:2222",
+    );
+  });
+
+  it.each(combinations)(
+    "サイトのオリジン：%s",
+    async (_, current, legacy, used) => {
+      const value = (side: typeof current | typeof legacy) =>
+        pick(side, "https://new.example", "https://old.example") as string;
+      vi.stubEnv("KUZILA_SITE_ORIGIN", value(current));
+      vi.stubEnv("COZENI_SITE_ORIGIN", value(legacy));
+      api(() => json({ token: "a.b.c" }));
+      const response = await handleKuzilaHandoff(
+        new Request("http://internal/members?cozeni_code=abc"),
+      );
+      expect(response?.headers.get("Location")).toBe(
+        `https://${used}.example/members`,
+      );
+    },
+  );
+
+  it.each([
+    [undefined, "old", "COZENI_ENVIRONMENT"],
+    ["new", undefined, "KUZILA_ENVIRONMENT"],
+    ["new", "old", "KUZILA_ENVIRONMENT と COZENI_ENVIRONMENT"],
+  ])(
+    "設定不備のログは値の入った側の名前を出す",
+    async (current, legacy, names) => {
+      vi.stubEnv("KUZILA_API_KEY", NEW_KEY);
+      vi.stubEnv("KUZILA_ENVIRONMENT", current && "staging");
+      vi.stubEnv("COZENI_ENVIRONMENT", legacy && "staging");
+      await expect(
+        getCustomerState({ email: "hanako@example.com" }),
+      ).rejects.toMatchObject({ code: "invalid_input" });
+      expect(errorLog.mock.calls[0]?.[0]).toContain(`${names}（production`);
+    },
+  );
+
+  it("NEXT_PUBLIC_KUZILA_API_KEYは値が空でも拒否する", async () => {
+    vi.stubEnv("KUZILA_API_KEY", NEW_KEY);
+    vi.stubEnv("NEXT_PUBLIC_KUZILA_API_KEY", "");
+    await expect(
+      getCustomerState({ email: "hanako@example.com" }),
+    ).rejects.toMatchObject({ code: "invalid_input" });
+    expect(errorLog.mock.calls[0]?.[0]).toContain(
+      "NEXT_PUBLIC_KUZILA_API_KEY はブラウザに渡ります",
+    );
+  });
+
+  it("旧名の関数とCozeniErrorは同じもの", () => {
+    expect(cozeniProxy).toBe(kuzilaProxy);
+    expect(handleCozeniHandoff).toBe(handleKuzilaHandoff);
+    expect(clearCozeniHandoff).toBe(clearKuzilaHandoff);
+    expect(CozeniError).toBe(KuzilaError);
+    const error = new CozeniError("internal");
+    expect(error).toBeInstanceOf(KuzilaError);
+    expect(error.name).toBe("KuzilaError");
   });
 });

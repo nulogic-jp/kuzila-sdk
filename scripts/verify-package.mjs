@@ -170,6 +170,7 @@ try {
   for (const name of [
     "createManagementClient",
     "createCustomerClient",
+    "KuzilaError",
     "CozeniError",
     "trustedSiteUrl",
     "customerCookie",

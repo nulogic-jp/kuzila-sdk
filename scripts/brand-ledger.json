@@ -43,6 +43,9 @@
     "skills/kuzila-setup/SKILL.md": {
       "legacy": 3
     },
+    "src/cli/init.ts": {
+      "legacy": 1
+    },
     "src/cli/invocation.ts": {
       "display": 2
     },

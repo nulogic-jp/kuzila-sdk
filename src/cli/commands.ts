@@ -4,9 +4,9 @@ import {
   type Account,
   type AccountSales,
   type CheckoutLink,
-  CozeniError,
   type CreateProduct,
   type FeatureFlagMetadata,
+  KuzilaError,
   type Product,
   type SalesBlocker,
   type UpdateProduct,
@@ -77,7 +77,7 @@ export async function whoami(
       `接続先: ${session.apiOrigin}（${account.environment}）`,
       `クリエイター: ${account.creator_id}`,
       ...(account.email ? [`メールアドレス: ${account.email}`] : []),
-      `キー: ${account.api_key_id}（${session.source === "env" ? "環境変数 COZENI_API_KEY" : "ログインで保存したキー"}）`,
+      `キー: ${account.api_key_id}（${session.source === "env" ? `環境変数 ${session.keyName}` : "ログインで保存したキー"}）`,
       ...(expiresAt ? [`ログインの有効期限: ${expiresAt}`] : []),
     ],
   };
@@ -387,7 +387,7 @@ async function existingLink(
       return await session.client.checkoutLinks.get(productId);
     } catch (error) {
       if (
-        error instanceof CozeniError &&
+        error instanceof KuzilaError &&
         error.code === "checkout_link_not_found"
       )
         return null;
@@ -542,7 +542,7 @@ function featureKeyRequest(session: Session, sandbox: boolean): string {
   const place = session.appOrigin
     ? `${session.appOrigin}/settings/developer`
     : "Kuzila の開発者設定";
-  return `利用者に、${place} で、権限「購入画面を作る」「購入者の機能フラグを確かめる」の API キーの発行を頼みます。キーは利用者が環境変数 COZENI_API_KEY に入れます（手元の開発ではローカルの .env.local、本番では本番の環境変数）。${sandbox ? "サンドボックスのキーなので COZENI_ENVIRONMENT=sandbox も同じ場所に入れます。" : ""}キーの値は読まない・表示しない。`;
+  return `利用者に、${place} で、権限「購入画面を作る」「購入者の機能フラグを確かめる」の API キーの発行を頼みます。キーは利用者が環境変数 KUZILA_API_KEY に入れます（手元の開発ではローカルの .env.local、本番では本番の環境変数）。${sandbox ? "サンドボックスのキーなので KUZILA_ENVIRONMENT=sandbox も同じ場所に入れます。" : ""}キーの値は読まない・表示しない。`;
 }
 
 export async function createProduct(

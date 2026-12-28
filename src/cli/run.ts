@@ -23,7 +23,7 @@ import {
   updateProduct,
   whoami,
 } from "./commands.js";
-import { isInteractive } from "./environment.js";
+import { envName, isInteractive } from "./environment.js";
 import { CliError } from "./errors.js";
 import { init, type RunCommand } from "./init.js";
 import {
@@ -353,6 +353,7 @@ export async function run(context: CliContext): Promise<number> {
             config,
             profile,
             await completeLogin(loginContext, store, profile),
+            context.env,
           ),
         );
         return 0;
@@ -367,6 +368,7 @@ export async function run(context: CliContext): Promise<number> {
               switchesToProduction(profile, config)
                 ? { ...current, next_step: ASK_TO_SWITCH_NEXT_STEP }
                 : current,
+              context.env,
             )
           : interactive
             ? await interactiveLogin(
@@ -444,7 +446,7 @@ export async function run(context: CliContext): Promise<number> {
         );
       if (result.warnings.includes("env_key_not_revoked"))
         human.push(
-          "注意: 環境変数 COZENI_API_KEY のキーは失効させていません。使わない場合は環境変数から外してください。",
+          `注意: 環境変数 ${envName(context.env, "API_KEY")} のキーは失効させていません。使わない場合は環境変数から外してください。`,
         );
       write(context, json, { data: { ...result }, human });
       return 0;
@@ -539,31 +541,42 @@ async function switchAfterLogin(
   config: Awaited<ReturnType<ReturnType<typeof createStore>["loadConfig"]>>,
   profile: ReturnType<typeof resolveProfile>,
   result: Awaited<ReturnType<typeof completeLogin>>,
+  env: CliContext["env"],
 ): Promise<Output> {
   if (flowUnknown(profile, config))
-    return loginOutput({
-      ...result,
-      switch_aborted: true,
-      next_step: FLOW_UNKNOWN_HINT,
-    });
-  if (!switchesToProduction(profile, config)) return loginOutput(result);
+    return loginOutput(
+      {
+        ...result,
+        switch_aborted: true,
+        next_step: FLOW_UNKNOWN_HINT,
+      },
+      env,
+    );
+  if (!switchesToProduction(profile, config)) return loginOutput(result, env);
   // 待っているあいだに別の導入が設定を変えていないか、最新の設定で照合し直す。
   if (!(await setDefaultToProduction(store, result.creator_id)))
-    return loginOutput({
+    return loginOutput(
+      {
+        ...result,
+        switch_aborted: true,
+        next_step: SWITCH_ABORTED_NEXT_STEP,
+      },
+      env,
+    );
+  return loginOutput(
+    {
       ...result,
-      switch_aborted: true,
-      next_step: SWITCH_ABORTED_NEXT_STEP,
-    });
-  return loginOutput({
-    ...result,
-    default_profile: "production",
-    switched_to_production: true,
-    next_step: await switchedNextStep(store),
-  });
+      default_profile: "production",
+      switched_to_production: true,
+      next_step: await switchedNextStep(store),
+    },
+    env,
+  );
 }
 
 function loginOutput(
   result: Awaited<ReturnType<typeof completeLogin>>,
+  env: CliContext["env"],
 ): Output {
   const human = result.already_logged_in
     ? [
@@ -581,7 +594,7 @@ function loginOutput(
     );
   if (result.warnings.includes("env_key_takes_precedence"))
     human.push(
-      "注意: 環境変数 COZENI_API_KEY が設定されているため、以後のコマンドはそちらのキーを使います。ログインしたキーを使うには環境変数から外してください。",
+      `注意: 環境変数 ${envName(env, "API_KEY")} が設定されているため、以後のコマンドはそちらのキーを使います。ログインしたキーを使うには環境変数から外してください。`,
     );
   human.push(`次に実行します: ${result.next_step}`);
   return { data: { ...result }, human };
@@ -623,6 +636,7 @@ async function interactiveLogin(
         pending: started.pending,
         deadline: Date.parse(started.pending.expires_at),
       }),
+      context.env,
     );
   } finally {
     stop();
