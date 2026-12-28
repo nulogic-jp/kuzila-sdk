@@ -1,4 +1,12 @@
 import {
+  CUSTOMER_COOKIE,
+  HANDOFF_CODES,
+  handoffCodes,
+  PORTAL_CODES,
+  pickCustomerToken,
+  SIGNED_OUT,
+} from "./buyer-names.js";
+import {
   type ClientOptions,
   failure,
   isLoopback,
@@ -205,13 +213,13 @@ const CREATOR_ID = /^cre_[A-Za-z0-9]{1,128}$/;
 const PORTAL_PATH = /^\/portal\/(cre_[A-Za-z0-9]{1,128})$/;
 const PORTAL_CODE = /^[A-Za-z0-9_-]{1,256}$/;
 /**
- * 購入者ポータルのURL（`/portal/{クリエイターID}?cozeni_portal_code=…`）の構造検証。
+ * 購入者ポータルのURL（`/portal/{クリエイターID}?kuzila_portal_code=…`）の構造検証。
  * enter_urlと同じく、API応答をそのまま遷移先にせず構造で縛る。
  *
  * - httpsが必須。httpはloopbackだけ許可（開発用）
  * - userinfo・fragmentを含まない
  * - pathnameは"/portal/{クリエイターID}"。creatorIdを渡したらその値と一致する
- * - クエリは"cozeni_portal_code"の1個だけで、値は空でない英数字・"_"・"-"
+ * - クエリは入場コード（PORTAL_CODESの名前のどちらか）の1個だけで、値は空でない英数字・"_"・"-"
  * - 既知の環境（本番・サンドボックス）につないでいれば、その環境の購入者面のオリジンと一致する
  *
  * いずれかに反する場合はundefined（採用しない）。
@@ -228,7 +236,9 @@ function validPortalUrl(
     return undefined;
   }
   const creator = PORTAL_PATH.exec(url.pathname)?.[1];
-  const code = url.searchParams.get("cozeni_portal_code");
+  const names = [...url.searchParams.keys()];
+  const name = PORTAL_CODES.find((candidate) => candidate === names[0]);
+  const code = name && url.searchParams.get(name);
   if (
     (url.protocol !== "https:" &&
       !(url.protocol === "http:" && isLoopback(url))) ||
@@ -238,7 +248,7 @@ function validPortalUrl(
     !creator ||
     (expected.creatorId !== undefined && creator !== expected.creatorId) ||
     (expected.origin !== undefined && url.origin !== expected.origin) ||
-    [...url.searchParams.keys()].length !== 1 ||
+    names.length !== 1 ||
     !code ||
     !PORTAL_CODE.test(code)
   )
@@ -481,14 +491,12 @@ export function createManagementClient(options: ManagementClientOptions) {
   };
 }
 function customerToken(cookieHeader?: string): string | undefined {
-  const entries =
-    cookieHeader
-      ?.split(";")
-      .map((part) => part.trim())
-      .filter((part) => part.startsWith("cozeni_customer=")) ?? [];
-  if (entries.length !== 1) return;
-  const token = entries[0]?.slice("cozeni_customer=".length);
-  return token && /^[a-zA-Z0-9._-]{1,8192}$/.test(token) ? token : undefined;
+  const parts = cookieHeader?.split(";").map((part) => part.trim()) ?? [];
+  return pickCustomerToken((name) =>
+    parts
+      .filter((part) => part.startsWith(`${name}=`))
+      .map((part) => part.slice(name.length + 1)),
+  );
 }
 export function createCustomerClient(options: ClientOptions) {
   const send = transport(options);
@@ -517,7 +525,7 @@ export function createCustomerClient(options: ClientOptions) {
         "/customer/portal-link",
         "POST",
         undefined,
-        { Cookie: `cozeni_customer=${token}` },
+        { Cookie: `${CUSTOMER_COOKIE}=${token}` },
       );
       if (response.status !== 200) {
         const error = failure(response, data);
@@ -567,7 +575,7 @@ export function createCustomerClient(options: ClientOptions) {
           "/customer/entitlements/check",
           "POST",
           { product_id: input.productId },
-          token ? { Cookie: `cozeni_customer=${token}` } : undefined,
+          token ? { Cookie: `${CUSTOMER_COOKIE}=${token}` } : undefined,
         );
         if (record(data)) {
           if (response.status === 200 && data.entitled === true)
@@ -618,10 +626,38 @@ export function trustedSiteUrl(siteOrigin: string, path: string): URL {
 export function customerCookie(token: string, siteOrigin: string): string {
   if (!/^[a-zA-Z0-9._-]{1,8192}$/.test(token))
     throw new KuzilaError("invalid_input");
-  return `cozeni_customer=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=604800${origin(siteOrigin).protocol === "https:" ? "; Secure" : ""}`;
+  return `${CUSTOMER_COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=604800${origin(siteOrigin).protocol === "https:" ? "; Secure" : ""}`;
 }
+/**
+ * 購入者を未入場にするSet-Cookieの値を返す。Cookieを消さずに `signed_out` を7日間残す。
+ * 消すだけだと、以前の版が書いた旧名のCookieがブラウザに残っていた場合に、再び入場済みになるため。
+ */
 export function clearCustomerCookie(siteOrigin: string): string {
-  return `cozeni_customer=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${origin(siteOrigin).protocol === "https:" ? "; Secure" : ""}`;
+  return `${CUSTOMER_COOKIE}=${SIGNED_OUT}; Path=/; HttpOnly; SameSite=Lax; Max-Age=604800${origin(siteOrigin).protocol === "https:" ? "; Secure" : ""}`;
+}
+function absoluteUrl(url: URL | string): URL {
+  try {
+    return new URL(url);
+  } catch {
+    throw new KuzilaError("invalid_input");
+  }
+}
+/**
+ * Kuzilaから戻ったURLの入場コードを読む。無ければ undefined。
+ * 空、または2個以上あれば KuzilaError("invalid_input")。
+ * クエリの名前を自分のコードに書かず、この関数を使う。URLは絶対URLで渡す。
+ */
+export function readHandoffCode(url: URL | string): string | undefined {
+  const codes = handoffCodes(absoluteUrl(url));
+  if (codes.length === 0) return undefined;
+  if (codes.length !== 1 || !codes[0]) throw new KuzilaError("invalid_input");
+  return codes[0];
+}
+/** 入場コードを除いたURLを返す（渡したURLは変えない）。ほかのクエリは残る。 */
+export function removeHandoffCode(url: URL | string): URL {
+  const result = new URL(absoluteUrl(url));
+  for (const name of HANDOFF_CODES) result.searchParams.delete(name);
+  return result;
 }
 /**
  * 拒否結果から自動遷移すべきenter_urlを取り出す。許可・unavailable・enter_url無しは

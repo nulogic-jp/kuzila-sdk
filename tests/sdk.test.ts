@@ -305,7 +305,7 @@ describe("購入者API", () => {
     });
     expect(result).toEqual({ entitled: true });
     expect(new Headers(fetch.mock.calls[0]?.[1].headers).get("Cookie")).toBe(
-      "cozeni_customer=jwt.value.test",
+      "kuzila_customer=jwt.value.test",
     );
     expect(
       new Headers(fetch.mock.calls[0]?.[1].headers).has("Authorization"),
@@ -516,7 +516,7 @@ describe("購入者ポータルへのリンク（createPortalLink）", () => {
     expect(init.method).toBe("POST");
     expect(init.body).toBeUndefined();
     const headers = new Headers(init.headers);
-    expect(headers.get("Cookie")).toBe("cozeni_customer=jwt.value.test");
+    expect(headers.get("Cookie")).toBe("kuzila_customer=jwt.value.test");
     expect(headers.has("Authorization")).toBe(false);
     expect(headers.has("Content-Type")).toBe(false);
   });
@@ -1161,10 +1161,10 @@ describe("自サイト境界", () => {
   });
   it("Cookieは自サイトでHttpOnly・Lax、HTTPSでSecureになる", () => {
     expect(customerCookie("a.b.c", "https://site.example")).toBe(
-      "cozeni_customer=a.b.c; Path=/; HttpOnly; SameSite=Lax; Max-Age=604800; Secure",
+      "kuzila_customer=a.b.c; Path=/; HttpOnly; SameSite=Lax; Max-Age=604800; Secure",
     );
     expect(clearCustomerCookie("https://site.example")).toContain(
-      "Max-Age=0; Secure",
+      "kuzila_customer=signed_out;",
     );
     expect(customerCookie("a.b.c", "http://127.0.0.1:3000")).not.toContain(
       "Secure",

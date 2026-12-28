@@ -175,6 +175,8 @@ try {
     "trustedSiteUrl",
     "customerCookie",
     "clearCustomerCookie",
+    "readHandoffCode",
+    "removeHandoffCode",
     "enterRedirectUrl",
     "enterRedirectResponse",
   ]) {

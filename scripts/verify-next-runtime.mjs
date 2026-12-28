@@ -39,7 +39,7 @@ async function freePort() {
 
 /**
  * Kuzila外部APIの権利確認・ハンドオフ交換だけを模した最小モック。
- * Cookieの`cozeni_customer`値をそのままシナリオ切り替えのキーとして使う
+ * Cookieの`kuzila_customer`値をそのままシナリオ切り替えのキーとして使う
  * （テストのfetchが任意のCookie値を送れるため、実際の購入者トークンとは無関係）。
  */
 function createMockKuzilaApi(origin) {
@@ -53,7 +53,7 @@ function createMockKuzilaApi(origin) {
       } catch {
         // 不正なJSONは空本文として扱う。
       }
-      const scenario = /cozeni_customer=([^;]+)/.exec(
+      const scenario = /kuzila_customer=([^;]+)/.exec(
         request.headers.cookie ?? "",
       )?.[1];
       const send = (status, json) => {
@@ -169,9 +169,9 @@ const cookies = (response) => response.headers.getSetCookie();
 const locationOf = (response, origin) =>
   new URL(response.headers.get("location") ?? "", origin).href;
 const mark = (response) =>
-  cookies(response).find((cookie) => cookie.startsWith("cozeni_handoff="));
+  cookies(response).find((cookie) => cookie.startsWith("kuzila_handoff="));
 const setsCustomer = (response) =>
-  cookies(response).some((cookie) => cookie.startsWith("cozeni_customer="));
+  cookies(response).some((cookie) => cookie.startsWith("kuzila_customer="));
 
 // --- API接続不能（到達不能origin）。unavailableで拒否し、交換障害は印で伝える。 ---
 async function verifyUnreachableApi(directory, variant) {
@@ -193,7 +193,7 @@ async function verifyUnreachableApi(directory, variant) {
     const handoff = await get(origin, "/members?cozeni_code=runtime-code");
     assert.equal(handoff.status, 303, "交換障害でもコードを除いて戻す。");
     assert.equal(locationOf(handoff, origin), `${origin}/members`);
-    assert.match(mark(handoff) ?? "", /^cozeni_handoff=unavailable;/);
+    assert.match(mark(handoff) ?? "", /^kuzila_handoff=unavailable;/);
     assert.ok(!setsCustomer(handoff), "交換障害では購入者Cookieを変えない。");
 
     const files = await readdir(join(directory, ".next/static/chunks"));
@@ -229,27 +229,39 @@ async function verifyMockedApi(directory, variant) {
       assert.equal(locationOf(handoff, origin), `${origin}/members?ref=mail`);
       assert.ok(
         cookies(handoff).some((cookie) =>
-          /^cozeni_customer=scn-entitled;.*HttpOnly/.test(cookie),
+          /^kuzila_customer=scn-entitled;.*HttpOnly/.test(cookie),
         ),
         "購入者CookieをHttpOnlyで設定する。",
       );
-      assert.match(mark(handoff) ?? "", /^cozeni_handoff=ok;.*Max-Age=60/);
+      assert.match(mark(handoff) ?? "", /^kuzila_handoff=ok;.*Max-Age=60/);
 
       // 戻った次のリクエスト: 本文を表示し、応答で印を消す。
       const settled = await get(
         origin,
         "/members?ref=mail",
-        "cozeni_customer=scn-entitled; cozeni_handoff=ok",
+        "kuzila_customer=scn-entitled; kuzila_handoff=ok",
       );
       assert.equal(settled.status, 200);
       assert.ok((await settled.text()).includes(marker), "本文を表示する。");
-      assert.match(mark(settled) ?? "", /^cozeni_handoff=;.*Max-Age=0/);
+      assert.match(mark(settled) ?? "", /^kuzila_handoff=;.*Max-Age=0/);
+
+      // 旧名のCookieだけを持つ購入者も、入場できたままになる。
+      const legacy = await get(
+        origin,
+        "/members",
+        "cozeni_customer=scn-entitled",
+      );
+      assert.equal(legacy.status, 200);
+      assert.ok(
+        (await legacy.text()).includes(marker),
+        "旧名のCookieで表示する。",
+      );
 
       // 交換失敗: 購入者Cookieを設定せず、invalid_codeの印で戻す。
       const failed = await get(origin, "/members?cozeni_code=used-code");
       assert.equal(failed.status, 303);
       assert.equal(locationOf(failed, origin), `${origin}/members`);
-      assert.match(mark(failed) ?? "", /^cozeni_handoff=invalid_code;/);
+      assert.match(mark(failed) ?? "", /^kuzila_handoff=invalid_code;/);
       assert.ok(!setsCustomer(failed));
 
       // 印がある間の拒否はenter_urlへ戻さない（無限リダイレクトの回避）。
@@ -257,15 +269,15 @@ async function verifyMockedApi(directory, variant) {
       const halted = await get(
         origin,
         "/members",
-        "cozeni_handoff=invalid_code",
+        "kuzila_handoff=invalid_code",
       );
       assert.equal(halted.status, 200, "印付きの拒否はredirectしない。");
       assert.ok(!(await halted.text()).includes(marker));
-      assert.match(mark(halted) ?? "", /^cozeni_handoff=;.*Max-Age=0/);
+      assert.match(mark(halted) ?? "", /^kuzila_handoff=;.*Max-Age=0/);
       const haltedGrant = await get(
         origin,
         "/members",
-        "cozeni_customer=scn-no-grant; cozeni_handoff=ok",
+        "kuzila_customer=scn-no-grant; kuzila_handoff=ok",
       );
       assert.equal(haltedGrant.status, 200);
 
@@ -273,7 +285,7 @@ async function verifyMockedApi(directory, variant) {
       const reloaded = await get(
         origin,
         "/members",
-        "cozeni_customer=scn-no-grant",
+        "kuzila_customer=scn-no-grant",
       );
       assert.equal(reloaded.status, 307);
       assert.equal(reloaded.headers.get("location"), enterUrl);
@@ -282,7 +294,7 @@ async function verifyMockedApi(directory, variant) {
       const unavailable = await get(
         origin,
         "/members",
-        "cozeni_handoff=unavailable",
+        "kuzila_handoff=unavailable",
       );
       assert.equal(unavailable.status, 200);
       assert.match(await unavailable.text(), /時間をおいて再試行してください/);
@@ -291,7 +303,7 @@ async function verifyMockedApi(directory, variant) {
       const api = await get(
         origin,
         "/api/protected",
-        "cozeni_customer=scn-no-grant",
+        "kuzila_customer=scn-no-grant",
       );
       assert.equal(api.status, 403, "Route Handlerはredirectしない。");
       assert.equal(api.headers.has("location"), false);

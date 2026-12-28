@@ -3,6 +3,8 @@ import {
   customerCookie,
   enterRedirectResponse,
   KuzilaError,
+  readHandoffCode,
+  removeHandoffCode,
   trustedSiteUrl,
 } from "@nulogic/kuzila-sdk";
 
@@ -113,11 +115,11 @@ export function createWebHandler(config, dependencies = {}) {
   // コード交換の結果を次の1回の要求へ伝える、秘密を含まない印。
   function handoffMark(value, maxAge) {
     const secure = membersUrl.protocol === "https:" ? "; Secure" : "";
-    return `cozeni_handoff=${value}; Path=/; Max-Age=${maxAge}; HttpOnly; SameSite=Lax${secure}`;
+    return `kuzila_handoff=${value}; Path=/; Max-Age=${maxAge}; HttpOnly; SameSite=Lax${secure}`;
   }
 
   function hasHandoffMark(request) {
-    return /(?:^|;\s*)cozeni_handoff=[^;\s]/.test(
+    return /(?:^|;\s*)kuzila_handoff=[^;\s]/.test(
       request.headers.get("Cookie") ?? "",
     );
   }
@@ -148,7 +150,14 @@ export function createWebHandler(config, dependencies = {}) {
   async function members(request, requestUrl) {
     // 限定ページのURLのまま交換し、コードを除いた同じURLへ戻す。
     // 別のURLを挟むと `kuzila test-purchase` の入場確認が通らない。
-    if (requestUrl.searchParams.has("cozeni_code")) return handoff(requestUrl);
+    let code;
+    try {
+      code = readHandoffCode(requestUrl);
+    } catch {
+      // 空や複数のコードも、交換せずにURLから除く。
+      code = "";
+    }
+    if (code !== undefined) return handoff(requestUrl, code);
 
     // コード交換の直後は、enter_urlがあっても再リダイレクトせず拒否画面に留める
     // （無限リダイレクトの回避）。印は1回だけ使い、この応答で消す。
@@ -187,19 +196,17 @@ export function createWebHandler(config, dependencies = {}) {
     );
   }
 
-  async function handoff(requestUrl) {
-    // 戻り先は信頼済みのsite originから作り、cozeni_code以外のクエリは残す。
+  async function handoff(requestUrl, code) {
+    // 戻り先は信頼済みのsite originから作り、入場コード以外のクエリは残す。
     const target = new URL(membersUrl);
-    target.search = requestUrl.search;
-    target.searchParams.delete("cozeni_code");
+    target.search = removeHandoffCode(requestUrl).search;
     const headers = new Headers({ ...privateHeaders, Location: target.href });
-    const codes = requestUrl.searchParams.getAll("cozeni_code");
     let mark = "ok";
     try {
-      if (codes.length !== 1 || !codes[0]) {
+      if (!code) {
         throw new KuzilaError("invalid_code", 400);
       }
-      const { token } = await customer.exchangeHandoff(codes[0]);
+      const { token } = await customer.exchangeHandoff(code);
       headers.append("Set-Cookie", customerCookie(token, membersUrl.origin));
     } catch (error) {
       const invalid =

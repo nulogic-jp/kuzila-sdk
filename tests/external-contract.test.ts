@@ -118,7 +118,9 @@ const operations = Object.entries(specification.paths).flatMap(
 );
 const apiOrigin = "https://api.contract.example";
 const apiKey = "contract-key-not-a-secret";
+// 利用者の要求には旧名が残りうる。SDKがAPIへ送る名前は新名（fixtureの契約の名前は旧名のまま）。
 const customerCookie = "cozeni_customer=fixture.token.value";
+const sentCustomerCookie = "kuzila_customer=fixture.token.value";
 
 // この契約で使うJSON Schema項目を検証する。SDKの判定実装には依存しない。
 function matches(schema: Schema, value: unknown): boolean {
@@ -226,7 +228,7 @@ function contractFetch(id: string, status: number, responseBody: unknown) {
     } else if (
       operation.security?.some((scheme) => "CustomerCookie" in scheme)
     ) {
-      if (!authOptional) expect(headers.get("Cookie")).toBe(customerCookie);
+      if (!authOptional) expect(headers.get("Cookie")).toBe(sentCustomerCookie);
       expect(headers.has("Authorization")).toBe(false);
     } else {
       expect(headers.has("Authorization")).toBe(false);

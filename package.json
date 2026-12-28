@@ -1,6 +1,6 @@
 {
   "name": "@nulogic/kuzila-sdk",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "description": "Kuzila外部API用のサーバー向けJavaScript SDKとCLI",
   "license": "MIT",
   "repository": {

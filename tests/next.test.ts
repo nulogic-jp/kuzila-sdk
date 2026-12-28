@@ -81,10 +81,10 @@ describe("cozeniProxy のハンドオフ", () => {
     expect(response?.headers.get("referrer-policy")).toBe("no-referrer");
     const cookies = setCookies(response as Response);
     expect(cookies).toContain(
-      "cozeni_customer=buyer.jwt.token; Path=/; HttpOnly; SameSite=Lax; Max-Age=604800; Secure",
+      "kuzila_customer=buyer.jwt.token; Path=/; HttpOnly; SameSite=Lax; Max-Age=604800; Secure",
     );
     expect(cookies).toContain(
-      "cozeni_handoff=ok; Path=/; HttpOnly; SameSite=Lax; Max-Age=60; Secure",
+      "kuzila_handoff=ok; Path=/; HttpOnly; SameSite=Lax; Max-Age=60; Secure",
     );
   });
   it("パスが//で始まっても自サイトのオリジンから出ない", async () => {
@@ -115,9 +115,9 @@ describe("cozeniProxy のハンドオフ", () => {
     expect(response?.headers.get("location")).toBe(`${SITE}/members`);
     const cookies = setCookies(response as Response);
     expect(
-      cookies.some((cookie) => cookie.startsWith("cozeni_customer=")),
+      cookies.some((cookie) => cookie.startsWith("kuzila_customer=")),
     ).toBe(false);
-    expect(cookies[0]).toMatch(/^cozeni_handoff=invalid_code;/);
+    expect(cookies[0]).toMatch(/^kuzila_handoff=invalid_code;/);
   });
   it("交換の障害はunavailableの印にする", async () => {
     api(() => {
@@ -127,7 +127,7 @@ describe("cozeniProxy のハンドオフ", () => {
       new Request(`${SITE}/members?cozeni_code=once`),
     );
     expect(setCookies(response as Response)[0]).toMatch(
-      /^cozeni_handoff=unavailable;/,
+      /^kuzila_handoff=unavailable;/,
     );
   });
   it.each(["?cozeni_code=", "?cozeni_code=a&cozeni_code=b"])(
@@ -140,7 +140,7 @@ describe("cozeniProxy のハンドオフ", () => {
       expect(fetch).not.toHaveBeenCalled();
       expect(response?.headers.get("location")).toBe(`${SITE}/members`);
       expect(setCookies(response as Response)[0]).toMatch(
-        /^cozeni_handoff=invalid_code;/,
+        /^kuzila_handoff=invalid_code;/,
       );
     },
   );
@@ -327,7 +327,7 @@ describe("portalRedirect(creatorId)", () => {
     const init = fetch.mock.calls[0]?.[1] as RequestInit;
     expect(init.method).toBe("POST");
     expect(new Headers(init.headers).get("cookie")).toBe(
-      "cozeni_customer=a.b.c",
+      "kuzila_customer=a.b.c",
     );
     // URLとコードはログに出さない。
     const logged = JSON.stringify([

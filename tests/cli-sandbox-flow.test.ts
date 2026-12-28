@@ -518,8 +518,11 @@ describe("test-purchase", () => {
       noGrant?: boolean;
       // 未購入のときに送る入場画面（既定はサンドボックスの購入者面）。
       enter?: string;
+      // サイトが使うCookieの名前。旧版のSDKは cozeni、0.11.0以降は kuzila。
+      names?: "cozeni" | "kuzila";
     } = {},
   ): Handler {
+    const names = options.names ?? "cozeni";
     const enter = options.enter ?? enterUrl;
     return ({ url, headers }) => {
       const target = new URL(url);
@@ -531,24 +534,24 @@ describe("test-purchase", () => {
         });
         response.headers.append(
           "Set-Cookie",
-          `cozeni_customer=${CUSTOMER_COOKIE}; Path=/; HttpOnly`,
+          `${names}_customer=${CUSTOMER_COOKIE}; Path=/; HttpOnly`,
         );
         response.headers.append(
           "Set-Cookie",
-          `cozeni_handoff=${options.handoff ?? "ok"}; Path=/; Max-Age=60`,
+          `${names}_handoff=${options.handoff ?? "ok"}; Path=/; Max-Age=60`,
         );
         return response;
       }
       const cookie = headers.get("Cookie") ?? "";
       // 印が付いた要求は、権利が無くてもリダイレクトせず、200の拒否表示を返す（11 §8.3）。
       if (options.noGrant)
-        return cookie.includes("cozeni_handoff=")
+        return cookie.includes(`${names}_handoff=`)
           ? new Response("表示できません", { status: 200 })
           : new Response(null, {
               status: 307,
               headers: { Location: enter },
             });
-      if (options.open || cookie.includes("cozeni_customer="))
+      if (options.open || cookie.includes(`${names}_customer=`))
         return new Response("限定ページ", { status: 200 });
       return new Response(null, {
         status: 307,
@@ -645,6 +648,18 @@ describe("test-purchase", () => {
       expect(out).not.toContain(secret);
       expect(err).not.toContain(secret);
     }
+  });
+  it("新しい名前のCookieと印を返すサイトでも入場を確かめられる", async () => {
+    const t = cli(api({ site: site({ names: "kuzila" }) }));
+    expect((await t.run(...args)).code).toBe(0);
+    expect(t.parsed().data).toMatchObject({ entered: true, refunded: true });
+  });
+  it("新しい名前の印でも、交換の失敗を読み取る", async () => {
+    const t = cli(
+      api({ site: site({ names: "kuzila", handoff: "invalid_code" }) }),
+    );
+    expect((await t.run(...args)).code).toBe(4);
+    expect(t.parsed().error.reason).toBe("invalid_code");
   });
   it("限定ページ（access_urlのパス）に ?cozeni_code= を付けて要求し、Cookie で入り、Cookie なしで確かめ、最後に返金する", async () => {
     const t = cli(api({}));

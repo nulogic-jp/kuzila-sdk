@@ -52,7 +52,7 @@ const word = (name: string): KeepRule => ({
   ),
 });
 export const KEEP_RULES: KeepRule[] = [
-  // Cookie とクエリは API（cozeni リポジトリ）と揃える。
+  // Cookie とクエリの旧名。導入済みサイトと API が使うので、読み続ける。
   word("cozeni_customer"),
   word("cozeni_handoff"),
   word("cozeni_error"),
