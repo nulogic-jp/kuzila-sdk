@@ -66,11 +66,8 @@
     "tests/cli-init.test.ts": {
       "display": 1
     },
-    "tests/cli-store.test.ts": {
-      "display": 5
-    },
     "tests/cli.test.ts": {
-      "domain": 3,
+      "domain": 2,
       "legacy": 3
     },
     "tests/fixtures/README.md": {

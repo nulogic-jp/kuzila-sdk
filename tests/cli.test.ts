@@ -270,24 +270,54 @@ describe("旧版が旧ドメインで保存したログイン", () => {
     );
     expect(revoked).toBe("Bearer cozeni_cli_old_secret");
   });
-  it("新版でログインしても、保存ファイルは旧ドメインの値で書き、同じPCの旧版もそのまま使える", async () => {
+  it("旧の保存先を引っ越し、ログインし直すと新ドメインの値で保存する", async () => {
+    await mkdir(join(home, "cozeni"), { mode: 0o700 });
+    await writeFile(
+      join(home, "cozeni", "credentials.json"),
+      JSON.stringify({
+        version: 1,
+        profiles: {
+          production: {
+            ...token,
+            ...legacy,
+            api_key: "cozeni_cli_old_secret",
+            key_id: "key_old",
+          },
+        },
+      }),
+      { mode: 0o600 },
+    );
     const t = cli(({ path }) => {
       if (path.endsWith("/cli/device-codes")) return json(deviceCode);
       if (path.endsWith("/cli/tokens")) return json(token);
+      if (path.endsWith("/cli/logout"))
+        return new Response(null, { status: 204 });
       return json({}, 404);
     });
     await t.run("login", "--json");
     expect((await t.run("login", "--complete", "--json")).code).toBe(0);
-    // 旧版（0.9.0）は保存された api_origin が https://api.cozeni.net と完全一致しないと origin_mismatch で止まる。
-    const saved = JSON.parse(
-      await readFile(join(home, "cozeni", "credentials.json"), "utf8"),
+    expect(t.parsed().data.credentials_path).toBe(
+      join(home, "kuzila", "credentials.json"),
     );
-    expect(saved.profiles.production).toMatchObject(legacy);
-    // 新版は新ドメインとして読む。
-    expect(
-      await createStore({ XDG_CONFIG_HOME: home }).loadCredential("production"),
-    ).toMatchObject({ api_origin: API, app_origin: APP });
+    await expect(lstat(join(home, "cozeni"))).rejects.toThrow();
+    const saved = JSON.parse(
+      await readFile(join(home, "kuzila", "credentials.json"), "utf8"),
+    );
+    expect(saved.profiles.production).toMatchObject({
+      api_origin: API,
+      app_origin: APP,
+    });
   });
+  it.each(["KUZILA_API_KEY", "COZENI_API_KEY"])(
+    "%s で接続先も決まる実行は、旧の保存先を移さない",
+    async (name) => {
+      await mkdir(join(home, "cozeni"), { mode: 0o700 });
+      const t = cli(() => json(account), { env: { [name]: "env_secret" } });
+      expect((await t.run("whoami", "--json")).code).toBe(0);
+      expect((await lstat(join(home, "cozeni"))).isDirectory()).toBe(true);
+      await expect(lstat(join(home, "kuzila"))).rejects.toThrow();
+    },
+  );
   it("旧版で始めたログインの手続きを、新版で最後まで通せる", async () => {
     const t = cli(({ path }) => {
       if (path === `${API}/external/v1/cli/device-codes`)
@@ -298,7 +328,7 @@ describe("旧版が旧ドメインで保存したログイン", () => {
     await t.run("login", "--json");
     const pendingPath = join(
       home,
-      "cozeni",
+      "kuzila",
       "pending",
       "login-production.json",
     );
@@ -345,7 +375,7 @@ describe("login（2段階）", () => {
     });
     // デバイスコードは出力しない。
     expect(JSON.stringify(output)).not.toContain(deviceCode.device_code);
-    const pending = join(home, "cozeni", "pending", "login-production.json");
+    const pending = join(home, "kuzila", "pending", "login-production.json");
     expect((await lstat(pending)).mode & 0o777).toBe(0o600);
   });
   it("期限内に再実行したら同じコードを出し直し、二重に発行しない", async () => {
@@ -448,7 +478,7 @@ describe("login（2段階）", () => {
     expect((await t.run("login", "--complete", "--json")).code).toBe(exit);
     expect(t.parsed().error.code).toBe(error);
     await expect(
-      lstat(join(home, "cozeni", "pending", "login-production.json")),
+      lstat(join(home, "kuzila", "pending", "login-production.json")),
     ).rejects.toThrow();
   });
   it("成功したらキーを保存し、保存後に前のキーをログアウトさせる", async () => {
@@ -479,10 +509,10 @@ describe("login（2段階）", () => {
     });
     expect(out + err).not.toContain(token.api_key);
     expect(
-      (await lstat(join(home, "cozeni", "credentials.json"))).mode & 0o777,
+      (await lstat(join(home, "kuzila", "credentials.json"))).mode & 0o777,
     ).toBe(0o600);
     await expect(
-      lstat(join(home, "cozeni", "pending", "login-production.json")),
+      lstat(join(home, "kuzila", "pending", "login-production.json")),
     ).rejects.toThrow();
   });
   it("前のキーの失効に失敗しても、ログインは成功として警告だけ出す", async () => {
@@ -926,8 +956,8 @@ describe("認証とエラーの案内", () => {
     });
   });
   it("COZENI_API_KEYがあれば、壊れた保存ファイルを読まずに使う", async () => {
-    await mkdir(join(home, "cozeni"), { recursive: true, mode: 0o700 });
-    await writeFile(join(home, "cozeni", "credentials.json"), "{", {
+    await mkdir(join(home, "kuzila"), { recursive: true, mode: 0o700 });
+    await writeFile(join(home, "kuzila", "credentials.json"), "{", {
       mode: 0o644,
     });
     const t = cli(() => json(account), {
@@ -1102,7 +1132,7 @@ describe("products", () => {
   const idemFiles = async () =>
     (
       await import("node:fs/promises").then((fs) =>
-        fs.readdir(join(home, "cozeni", "pending")).catch(() => []),
+        fs.readdir(join(home, "kuzila", "pending")).catch(() => []),
       )
     ).filter((name) => name.startsWith("idem-"));
   it("--yesで作成し、標準リンクを返す。冪等キーは成功後も残す", async () => {
@@ -1944,7 +1974,7 @@ describe("loginの冪等化とクリエイターの照合", () => {
       await createStore({ XDG_CONFIG_HOME: home }).loadCredential("production"),
     ).toBeUndefined();
     await expect(
-      lstat(join(home, "cozeni", "pending", "login-production.json")),
+      lstat(join(home, "kuzila", "pending", "login-production.json")),
     ).rejects.toThrow();
   });
   it("--completeで期待どおりなら保存し、次にstatusを案内する", async () => {

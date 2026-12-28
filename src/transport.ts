@@ -139,7 +139,7 @@ export const CHECKOUT_ORIGINS = {
 
 /**
  * 旧ドメインのオリジンと、それに当たる新ドメインのオリジン。
- * 旧ドメインの値が残った設定（API_ORIGIN の環境変数）や、旧版のCLIが保存したログイン情報を
+ * 旧ドメインの値が残った設定（API_ORIGIN の環境変数）や、旧版のCLIが保存して引っ越してきたログイン情報を
  * 新ドメインとして扱い、SDKを上げただけで止まらないようにする。旧ホストは移行期間も応答するが、新しい版は新ホストへ送る。
  */
 const LEGACY_ORIGINS: Readonly<Record<string, string>> = {
@@ -156,17 +156,6 @@ export function canonicalOrigin(value: string): string {
   return Object.hasOwn(LEGACY_ORIGINS, value)
     ? (LEGACY_ORIGINS[value] as string)
     : value;
-}
-
-/**
- * 新ドメインのオリジンなら、それに当たる旧ドメインのオリジンを返す。それ以外はそのまま返す。
- * CLIの保存ファイルは旧版と共有するため、移行期間は旧ドメインの値で書き、旧版のCLIも同じログインを
- * 使えるようにする（旧版は接続先が旧ドメインと完全一致しないと止まる）。読むときは canonicalOrigin で新ドメインに戻す。
- */
-export function legacyOrigin(value: string): string {
-  for (const [legacy, current] of Object.entries(LEGACY_ORIGINS))
-    if (current === value) return legacy;
-  return value;
 }
 
 /**

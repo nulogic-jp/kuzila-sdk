@@ -6,7 +6,7 @@ import { constants } from "node:fs";
 import { lstat, mkdir, open, readdir, rename, unlink } from "node:fs/promises";
 import { homedir } from "node:os";
 import { isAbsolute, join } from "node:path";
-import { canonicalOrigin, legacyOrigin } from "../transport.js";
+import { canonicalOrigin } from "../transport.js";
 import { CliError } from "./errors.js";
 import { CLI, INIT_CLI } from "./invocation.js";
 
@@ -46,12 +46,56 @@ export const CREATOR_ID = /^cre_[A-Za-z0-9_-]{1,120}$/;
 // Windowsは権限ビットで所有者限定を表せないため、権限の検査を行わない。
 const checkModes = process.platform !== "win32";
 
-export function configDirectory(env: Record<string, string | undefined>) {
+function configBase(env: Record<string, string | undefined>) {
   const xdg = env.XDG_CONFIG_HOME;
   // XDG Base Directory仕様に従い、相対パスは無視する。
-  const base =
-    xdg && isAbsolute(xdg) ? xdg : join(env.HOME || homedir(), ".config");
+  return xdg && isAbsolute(xdg) ? xdg : join(env.HOME || homedir(), ".config");
+}
+
+export function configDirectory(env: Record<string, string | undefined>) {
+  return join(configBase(env), "kuzila");
+}
+
+/** 旧名の版が使っていた保存先。新しい保存先が無ければ、ここから引っ越す。 */
+export function legacyConfigDirectory(env: Record<string, string | undefined>) {
+  const base = configBase(env);
   return join(base, "cozeni");
+}
+
+async function exists(path: string): Promise<boolean> {
+  try {
+    await lstat(path);
+    return true;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return false;
+    throw error;
+  }
+}
+
+/**
+ * 旧の保存先を新しい場所へ移す。キーを2か所に残さないため、コピーせず rename する。
+ * 新しい保存先があれば、旧は見ない・触らない。
+ */
+async function migrate(legacy: string, current: string): Promise<void> {
+  if (await exists(current)) return;
+  if (!(await checkDirectory(legacy))) return;
+  try {
+    await rename(legacy, current);
+  } catch (error) {
+    // 同時に実行された別のCLIが先に移した。
+    if (
+      (error as NodeJS.ErrnoException).code === "ENOENT" &&
+      (await exists(current))
+    )
+      return;
+    throw new CliError(
+      "invalid_state",
+      `保存先を ${legacy} から ${current} へ移せませんでした。`,
+      {
+        hint: `${legacy} を ${current} へ手で移してから、同じコマンドを再実行してください。`,
+      },
+    );
+  }
 }
 
 function insecure(path: string, reason: string): CliError {
@@ -200,17 +244,38 @@ function isCredential(value: unknown): value is Credential {
 }
 
 export function createStore(env: Record<string, string | undefined>) {
-  const directory = configDirectory(env);
-  const credentialsPath = join(directory, "credentials.json");
-  const pendingDirectory = join(directory, "pending");
+  const current = configDirectory(env);
+  const legacy = legacyConfigDirectory(env);
+  // いま読み書きしている保存先。案内に出すパスもこれに合わせる。
+  let directory = current;
+  let deferred = false;
+  let migration: Promise<void> | undefined;
+  /** 読み書き・削除の前に呼ぶ。引っ越しは一度だけ行う。 */
+  async function locate(): Promise<void> {
+    if (deferred) {
+      directory =
+        (await exists(current)) || !(await exists(legacy)) ? current : legacy;
+      return;
+    }
+    migration ??= migrate(legacy, current).catch((error) => {
+      migration = undefined;
+      throw error;
+    });
+    await migration;
+    directory = current;
+  }
+  const credentialsPath = () => join(directory, "credentials.json");
+  const configPath = () => join(directory, "config.json");
+  const pendingDirectory = () => join(directory, "pending");
   const pendingPath = (name: string) => {
     if (!/^[a-z0-9][a-z0-9_-]{0,127}$/.test(name))
       throw new CliError("invalid_input", "待ち状態の名前が不正です。");
-    return join(pendingDirectory, `${name}.json`);
+    return join(pendingDirectory(), `${name}.json`);
   };
 
   async function loadAll(): Promise<CredentialsFile> {
-    const data = await readJson(directory, credentialsPath);
+    await locate();
+    const data = await readJson(directory, credentialsPath());
     if (data === undefined) return { version: 1, profiles: {} };
     const file = data as Partial<CredentialsFile>;
     if (
@@ -220,21 +285,20 @@ export function createStore(env: Record<string, string | undefined>) {
     )
       throw new CliError(
         "invalid_state",
-        `保存ファイル ${credentialsPath} を読み取れません。`,
+        `保存ファイル ${credentialsPath()} を読み取れません。`,
         {
-          hint: `${credentialsPath} を削除してから、${CLI} login をやり直してください。`,
+          hint: `${credentialsPath()} を削除してから、${CLI} login をやり直してください。`,
         },
       );
     return file as CredentialsFile;
   }
 
-  const configPath = join(directory, "config.json");
   const invalidConfig = () =>
     new CliError(
       "invalid_state",
-      `設定ファイル ${configPath} を読み取れません。`,
+      `設定ファイル ${configPath()} を読み取れません。`,
       {
-        hint: `${configPath} を削除してから、${INIT_CLI} init をやり直してください。`,
+        hint: `${configPath()} を削除してから、${INIT_CLI} init をやり直してください。`,
       },
     );
   function isOrigin(value: unknown): boolean {
@@ -247,11 +311,28 @@ export function createStore(env: Record<string, string | undefined>) {
   }
 
   return {
-    directory,
-    credentialsPath,
-    configPath,
+    get directory() {
+      return directory;
+    },
+    get credentialsPath() {
+      return credentialsPath();
+    },
+    get configPath() {
+      return configPath();
+    },
+    /**
+     * 引っ越しを起こさず、今ある保存先をそのまま使う（環境変数のキーで接続先も決まる実行）。
+     * 新しい場所に書くと旧のログインが引っ越せなくなるため、書き込みも今ある方に行う。
+     */
+    deferMigration() {
+      deferred = true;
+    },
+    allowMigration() {
+      deferred = false;
+    },
     async loadConfig(): Promise<Config> {
-      const data = await readJson(directory, configPath);
+      await locate();
+      const data = await readJson(directory, configPath());
       if (data === undefined) return { version: 1, profiles: {} };
       const file = data as Partial<Config>;
       if (
@@ -288,19 +369,8 @@ export function createStore(env: Record<string, string | undefined>) {
       return file as Config;
     },
     async saveConfig(config: Config) {
-      // 旧版のCLIと共有するファイルなので、移行期間は接続先を旧ドメインの値で書く（legacyOrigin）。
-      const profiles: Record<string, ProfileConfig> = {};
-      for (const [name, entry] of Object.entries(config.profiles))
-        profiles[name] = {
-          ...entry,
-          ...(entry.api_origin !== undefined && {
-            api_origin: legacyOrigin(entry.api_origin),
-          }),
-          ...(entry.app_origin !== undefined && {
-            app_origin: legacyOrigin(entry.app_origin),
-          }),
-        };
-      await writeJson(directory, configPath, { ...config, profiles });
+      await locate();
+      await writeJson(directory, configPath(), config);
     },
     async loadCredential(profile: string): Promise<Credential | undefined> {
       const entry = (await loadAll()).profiles[profile];
@@ -314,26 +384,21 @@ export function createStore(env: Record<string, string | undefined>) {
     },
     async saveCredential(profile: string, credential: Credential) {
       const file = await loadAll();
-      // 旧版のCLIと共有するファイルなので、移行期間は接続先を旧ドメインの値で書く。
-      // 新ドメインで書くと、同じPCの旧版が接続先の食い違い（origin_mismatch）で止まる。
-      file.profiles[profile] = {
-        ...credential,
-        api_origin: legacyOrigin(credential.api_origin),
-        app_origin: legacyOrigin(credential.app_origin),
-      };
-      await writeJson(directory, credentialsPath, file);
+      file.profiles[profile] = credential;
+      await writeJson(directory, credentialsPath(), file);
     },
     async removeCredential(profile: string): Promise<boolean> {
       const file = await loadAll();
       if (!(profile in file.profiles)) return false;
       delete file.profiles[profile];
-      await writeJson(directory, credentialsPath, file);
+      await writeJson(directory, credentialsPath(), file);
       return true;
     },
     async loadPending(name: string): Promise<unknown> {
+      await locate();
       const path = pendingPath(name);
       if (!(await checkDirectory(directory))) return undefined;
-      const data = await readJson(pendingDirectory, path);
+      const data = await readJson(pendingDirectory(), path);
       // 旧版が旧ドメインで始めたログインの手続きも、新ドメインのものとして読む。
       if (typeof data === "object" && data !== null) {
         const entry = data as Record<string, unknown>;
@@ -344,23 +409,26 @@ export function createStore(env: Record<string, string | undefined>) {
       return data;
     },
     async savePending(name: string, value: unknown) {
+      await locate();
       const path = pendingPath(name);
       await ensureDirectory(directory);
-      await writeJson(pendingDirectory, path, value);
+      await writeJson(pendingDirectory(), path, value);
     },
     /** 指定した接頭辞の待ち状態の名前を返す。 */
     async listPending(prefix: string): Promise<string[]> {
+      await locate();
       if (!(await checkDirectory(directory))) return [];
-      if (!(await checkDirectory(pendingDirectory))) return [];
-      return (await readdir(pendingDirectory))
+      if (!(await checkDirectory(pendingDirectory()))) return [];
+      return (await readdir(pendingDirectory()))
         .filter((file) => file.startsWith(prefix) && file.endsWith(".json"))
         .map((file) => file.slice(0, -".json".length))
         .filter((name) => /^[a-z0-9][a-z0-9_-]{0,127}$/.test(name));
     },
     async removePending(name: string) {
+      await locate();
       const path = pendingPath(name);
       if (!(await checkDirectory(directory))) return;
-      await removeFile(pendingDirectory, path);
+      await removeFile(pendingDirectory(), path);
     },
   };
 }

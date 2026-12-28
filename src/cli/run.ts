@@ -23,7 +23,7 @@ import {
   updateProduct,
   whoami,
 } from "./commands.js";
-import { envName, isInteractive } from "./environment.js";
+import { envName, envValue, isInteractive } from "./environment.js";
 import { CliError } from "./errors.js";
 import { init, type RunCommand } from "./init.js";
 import {
@@ -326,8 +326,15 @@ export async function run(context: CliContext): Promise<number> {
     const warning = await skillVersionWarning(context.cwd, version);
     if (warning) context.stderr.write(`${warning}\n`);
 
+    // 環境変数のキーで接続先も決まる実行は、保存したログインを使わないので引っ越しも起こさない。
+    // 接続先はプロファイルを決めてから分かるので、設定は先に引っ越さずに読む。
+    const usesEnvKey =
+      !["login", "logout", "switch"].includes(name) &&
+      envValue(context.env, "API_KEY") !== undefined;
+    if (usesEnvKey) store.deferMigration();
     const config = await store.loadConfig();
     const profile = resolveProfile(flags, context.env, config);
+    if (usesEnvKey && !profile.apiOrigin) store.allowMigration();
     // 保存先に不備があっても、ここでは止めない（必要なコマンドがその場で報告する）。
     await removeExpiredIdempotencyKeys(store, context.now()).catch(() => {});
     const interactive = isInteractive(
