@@ -41,7 +41,7 @@ Kuzila の旧名は Cozeni です。**旧名もそのまま動きます。** 0.9
 - **自分のコードに `cozeni_code` を直接書いているサイトは直してください。** `readHandoffCode(url)` と `removeHandoffCode(url)` を使います。
 - **自分のコードで `cozeni_customer` を直接読み書き・削除しているサイトは直してください。** 0.11.0 が書くのは `kuzila_customer` です。権利の確認には、受信した `Cookie` ヘッダーをそのまま `checkEntitlement()` に渡し、消去には `clearCustomerCookie()` を使います。
 - SDKが書いた `cozeni_handoff` を自分のコードで読んでいるサイトは、`kuzila_handoff` を読むように直してください。
-- Kuzila が送る名前は、将来 `kuzila_code`・`kuzila_portal_code` に変わります。それまでに 0.11.0 以降へ上げてください。
+- Kuzila が送る入場コードの名前は、将来 `cozeni_code` から `kuzila_code` に変わります。それまでに 0.11.0 以降へ上げてください。
 
 ## CLI と skill
 
