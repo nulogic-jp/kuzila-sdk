@@ -16,7 +16,7 @@
     "scripts/check-brand.ts": {
       "domain": 1,
       "legacy": 2,
-      "display": 20
+      "display": 19
     },
     "scripts/forbidden-content.mjs": {
       "domain": 1,
@@ -60,7 +60,7 @@
       "display": 1
     },
     "tests/cli-sandbox-flow.test.ts": {
-      "display": 1
+      "display": 2
     },
     "tests/cli.test.ts": {
       "domain": 2,

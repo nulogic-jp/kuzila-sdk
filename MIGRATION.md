@@ -1,6 +1,6 @@
 # 旧名の SDK から移る
 
-Kuzila の旧名は Cozeni です。**旧名も期限なくそのまま動きます。** 0.9.0 と旧パッケージで動いているサイトは、SDKを上げるだけで、コードも環境変数も直さずに使えます。
+Kuzila の旧名は Cozeni です。**旧名もそのまま動きます。** 0.9.0 と旧パッケージで動いているサイトは、SDKを上げるだけで、コードも環境変数も直さずに使えます。自分のコードに Cookie や URL の旧名を直接書いているサイトだけは、[0.11.0 の節](#0110cookie-と-url-の名前) のとおりに直してください。
 
 ## `@nulogic/cozeni-sdk` からの移行
 
@@ -24,7 +24,24 @@ Kuzila の旧名は Cozeni です。**旧名も期限なくそのまま動きま
 - 環境変数は、新しい名前の値が空でなければそれを使い、そうでなければ旧名の値を使います。両方あれば新しい名前が勝ちます。`KUZILA_ENVIRONMENT` を外して本番へ切り替えるときは、`COZENI_ENVIRONMENT` が残っていないかも確かめてください。
 - `err.name` の文字列でエラーを判定している場合だけ、値が `CozeniError` から `KuzilaError` に変わります。
 - 発行済みの `cozeni_sk_`（サンドボックスは `cozeni_sk_sandbox_`）のキーは、有効期限内で失効していなければ使い続けられます。
-- Cookie（`cozeni_customer`・`cozeni_handoff`・`cozeni_error`）とURLのクエリ（`cozeni_code`・`cozeni_portal_code`）の名前は変わりません。
+- 購入者のCookieとURLのクエリの名前は、0.11.0で変わりました（下の節）。
+
+## 0.11.0：Cookie と URL の名前
+
+0.10 以前から、SDKを上げるだけで動きます。入場済みの購入者はそのまま入場できます。
+
+| 旧 | 新 | SDK の扱い |
+|---|---|---|
+| Cookie `cozeni_customer` | `kuzila_customer` | 新名を書く。新名が無ければ旧名を読む |
+| Cookie `cozeni_handoff` | `kuzila_handoff` | 新名を書く。両方を読む |
+| クエリ `cozeni_code` | `kuzila_code` | 両方を受け取る |
+| クエリ `cozeni_portal_code` | `kuzila_portal_code` | どちらか1個を受け付ける |
+
+- `clearCustomerCookie()` は、Cookieを削除する代わりに `kuzila_customer=signed_out` を7日間残します。旧名のCookieが残っていても、未入場になります。
+- **自分のコードに `cozeni_code` を直接書いているサイトは直してください。** `readHandoffCode(url)` と `removeHandoffCode(url)` を使います。
+- **自分のコードで `cozeni_customer` を直接読み書き・削除しているサイトは直してください。** 0.11.0 が書くのは `kuzila_customer` です。権利の確認には、受信した `Cookie` ヘッダーをそのまま `checkEntitlement()` に渡し、消去には `clearCustomerCookie()` を使います。
+- SDKが書いた `cozeni_handoff` を自分のコードで読んでいるサイトは、`kuzila_handoff` を読むように直してください。
+- Kuzila が送る入場コードの名前は、将来 `cozeni_code` から `kuzila_code` に変わります。それまでに 0.11.0 以降へ上げてください。
 
 ## CLI と skill
 

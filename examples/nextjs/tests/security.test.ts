@@ -32,7 +32,7 @@ import { config, proxy } from "../proxy";
 const enterUrl = `https://checkout.kuzila.jp/enter?product_id=${PRODUCT_ID}`;
 beforeEach(() => {
   state.cookies.clear();
-  state.cookies.set("cozeni_customer", "valid.token.jwt");
+  state.cookies.set("kuzila_customer", "valid.token.jwt");
   redirectMock.mockClear();
   vi.stubEnv("KUZILA_SITE_ORIGIN", "https://creator.example");
 });
@@ -95,7 +95,7 @@ describe("enter_urlへのリダイレクトと停止条件", () => {
     expect(redirectMock).toHaveBeenCalledWith(enterUrl);
   });
   it("ハンドオフ直後の印があればリダイレクトせず拒否を表示する", async () => {
-    state.cookies.set("cozeni_handoff", "invalid_code");
+    state.cookies.set("kuzila_handoff", "invalid_code");
     api({ entitled: false, reason: "no_grant", enter_url: enterUrl });
     const html = await page();
     expect(redirectMock).not.toHaveBeenCalled();
@@ -103,8 +103,8 @@ describe("enter_urlへのリダイレクトと停止条件", () => {
     expect(html).not.toContain(PROTECTED_CONTENT);
   });
   it("交換障害の印なら、再入場ではなく障害として案内する", async () => {
-    state.cookies.delete("cozeni_customer");
-    state.cookies.set("cozeni_handoff", "unavailable");
+    state.cookies.delete("kuzila_customer");
+    state.cookies.set("kuzila_handoff", "unavailable");
     api({ entitled: false, reason: "no_session", enter_url: enterUrl }, 401);
     const html = await page();
     expect(html).toContain("時間をおいて再試行してください");
@@ -127,7 +127,7 @@ describe("enter_urlへのリダイレクトと停止条件", () => {
 describe("購入者ポータルへのボタン", () => {
   const portal = `https://checkout.kuzila.jp/portal/${CREATOR_ID}`;
   it("押されたときに発行したリンクへ302で送る", async () => {
-    const url = `${portal}?cozeni_portal_code=${"c3".repeat(32)}`;
+    const url = `${portal}?kuzila_portal_code=${"c3".repeat(32)}`;
     api({ url });
     const response = await portalRoute();
     expect(response.status).toBe(302);
@@ -154,11 +154,20 @@ describe("購入者ポータルへのボタン", () => {
   });
 });
 
+describe("旧名の互換", () => {
+  it("旧名のCookieだけでも購入者として扱う", async () => {
+    state.cookies.clear();
+    state.cookies.set("cozeni_customer", "valid.token.jwt");
+    api({ entitled: true });
+    expect(await page()).toContain(PROTECTED_CONTENT);
+  });
+});
+
 describe("proxyと配信設定", () => {
-  it("proxyがcozeni_codeを交換し、コードを除いたURLへ戻す", async () => {
+  it("proxyがkuzila_codeを交換し、コードを除いたURLへ戻す", async () => {
     api({ token: "buyer.jwt.token" });
     const response = await proxy(
-      new Request("https://evil.example/members?cozeni_code=once"),
+      new Request("https://evil.example/members?kuzila_code=once"),
     );
     expect(response?.status).toBe(303);
     expect(response?.headers.get("location")).toBe(

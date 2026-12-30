@@ -4,7 +4,7 @@ Next.js 15・16 の App Router に対応する。実行できる完全な例は�
 
 ## 1. proxy（15以前は middleware）
 
-Kuzila から戻ったときの `cozeni_code` の交換と、無限リダイレクトを止める印の管理を SDK に任せる。
+Kuzila から戻ったときの入場コードの交換と、無限リダイレクトを止める印の管理を SDK に任せる。
 
 - **Next.js 16**：プロジェクト直下（`src/` があればその中）に `proxy.ts` を作る。
 
@@ -154,4 +154,4 @@ Next.js 15 の middleware は、リダイレクト先のループバックのホ
 
 ## 以前の版（0.3系）で導入したサイト
 
-`COZENI_PRODUCT_ID` などの環境変数と `requireEntitlement({ apiOrigin, productId, haltRedirect })`、handoff の Route Handler はそのまま動く。移行は必須ではない。移行する場合は、handoff と Cookie 消去のルート・ページ内の `cozeni_code` 転送と印の処理を削除し、上の 1〜4 に置き換える。 <!-- brand-keep: 0.3系のサイトが使っていた変数名 -->
+`COZENI_PRODUCT_ID` などの環境変数と `requireEntitlement({ apiOrigin, productId, haltRedirect })`、handoff の Route Handler はそのまま動く。移行は必須ではない。移行する場合は、handoff と Cookie 消去のルート・ページ内の入場コードの転送と印の処理を削除し、上の 1〜4 に置き換える。 <!-- brand-keep: 0.3系のサイトが使っていた変数名 -->

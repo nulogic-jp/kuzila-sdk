@@ -18,7 +18,7 @@ Kuzila外部API v1用のサーバー向けJavaScript / TypeScript SDKと、商�
 サイトのプロジェクトのフォルダで `init` を実行します。**取得に認証は必要ありません。**
 
 ```sh
-npx @nulogic/kuzila-sdk@0.10.0 init --creator <クリエイターID>
+npx @nulogic/kuzila-sdk@0.11.0 init --creator <クリエイターID>
 ```
 
 `--profile` を付けない `init` は、サンドボックスで実装・テスト購入してから本番へ切り替える流れの準備です（下の「サンドボックス」）。サンドボックスを使わず本番に直接つなぐときは `--profile production` を付けます。
@@ -61,7 +61,7 @@ Kuzilaの管理画面（**設定 → 開発者**）の導入プロンプトは�
 
 1. `production` プロファイル、または `localhost`・`127.0.0.1`・`[::1]` 以外の `--site-origin` では、何も送らずに止まります（`test_purchase_unavailable`・`site_origin_not_allowed`、終了コード2）。サーバーも本番では受け付けません。
 2. 購入権ができるまで、`login --complete` と同じ間隔（5秒）で打ち直し、最長90秒待ちます。間に合わなければ終了コード6（`authorization_pending`）で、同じコマンドを打ち直します（処理中の決済があれば新たに決済しません）。
-3. サーバーが返すワンタイムコードは**出力しません**。商品の限定ページ（`access_url` のパス）を `--site-origin` 上で `?cozeni_code=` 付きで要求し、303で戻ったページへ Cookie を付けて入れること、続けて Cookie なしで同じページを要求して Kuzila の入場画面（`enter_url`）へ送られることを確かめます。
+3. サーバーが返すワンタイムコードは**出力しません**。商品の限定ページ（`access_url` のパス）を `--site-origin` 上で入場コード付きで要求し、303で戻ったページへ Cookie を付けて入れること、続けて Cookie なしで同じページを要求して Kuzila の入場画面（`enter_url`）へ送られることを確かめます。
 4. 確かめたら返金します。入場の確認に失敗したときは返金せず（`entry_check_failed`、終了コード4）、直して打ち直せば、既存の購入権を確かめてから返金します。
 5. 売上の受け取り先の登録が済んでいないとき（409 `creator_not_ready`）は、`error.hint` に登録の依頼と待ち方を示します。
 
@@ -423,7 +423,7 @@ if (!result.entitled) {
 }
 ```
 
-`cozeni_customer` Cookieだけを読み、既存の認証CookieはKuzilaへ転送しません。未認証・無効応答・通信障害・タイムアウトのいずれでも許可せず、`unavailable`（Kuzila側の障害）を購入要求へ変換しないでください。**`unavailable`には`enterUrl`が付きません**（障害を再認証要求に変換しないため）。
+`kuzila_customer` Cookieだけを読み、既存の認証CookieはKuzilaへ転送しません。未認証・無効応答・通信障害・タイムアウトのいずれでも許可せず、`unavailable`（Kuzila側の障害）を購入要求へ変換しないでください。**`unavailable`には`enterUrl`が付きません**（障害を再認証要求に変換しないため）。
 
 `enterUrl`はAPI応答をそのまま信頼するのではなく、SDKが構造で検証してから採用します（httpsが必須、httpはlocalhost・127.0.0.1・[::1]のloopbackだけ許可、userinfo無し、pathnameは`/enter`固定、クエリは問い合わせた`productId`と一致する`product_id`の1個だけ、fragment無し）。SDKの設定にweb originを足さない方針のため、許可originの列挙ではなく構造で縛っています。APIオリジン自体は、TLS（HTTPS）で取得した応答を信頼する前提です。合わない値は省略されます（リダイレクトしません）。
 
@@ -436,7 +436,18 @@ const target = enterRedirectUrl(result, productId); // URL | undefined
 const response = enterRedirectResponse(result, productId); // Web標準Response(303) | undefined
 ```
 
-`enterRedirectResponse` はHTMLを返すページ入口向けです。JSON APIを返す入口では使わず、`enter_url` はJSON本文へ含めるだけにしてリダイレクトしないでください（fetchの呼び出し元をHTMLへ飛ばさないため）。無限リダイレクトを避けるため、ハンドオフのコード交換直後（`cozeni_code`を処理した直後のリクエスト、成功直後のマーカー付きリクエスト、または交換失敗で`cozeni_error`が付いたリクエスト）では、`enter_url`があっても再リダイレクトせず拒否画面に留めてください。
+`enterRedirectResponse` はHTMLを返すページ入口向けです。JSON APIを返す入口では使わず、`enter_url` はJSON本文へ含めるだけにしてリダイレクトしないでください（fetchの呼び出し元をHTMLへ飛ばさないため）。無限リダイレクトを避けるため、ハンドオフのコード交換直後（入場コードを処理した直後のリクエスト、または成功・失敗の印が付いたリクエスト）では、`enter_url`があっても再リダイレクトせず拒否画面に留めてください。
+
+戻ったURLの入場コードは `readHandoffCode(url)` で読みます（無ければ `undefined`、空や2個以上なら `invalid_input`）。コードを除いたURLは `removeHandoffCode(url)` で作れます。クエリの名前（`kuzila_code`）を自分のコードで直接読まないでください。
+
+```ts
+import {readHandoffCode, removeHandoffCode} from '@nulogic/kuzila-sdk';
+
+const code = readHandoffCode(request.url); // string | undefined
+const next = removeHandoffCode(request.url); // URL
+```
+
+`clearCustomerCookie(siteOrigin)` は購入者を未入場にする `Set-Cookie` の値を返します。Cookieを削除せず、値 `signed_out` を7日間残します。
 
 `exchangeHandoff(code)` は60秒・単回のコードを `{token}` へ交換します。結果は `customerCookie` で自サイトのHttpOnly Cookieへ保存します。信頼originはサーバー設定から指定し、Hostヘッダーから組み立てません。
 
@@ -477,8 +488,8 @@ export async function portal(request: Request): Promise<Response> {
 - 返るURLは60秒・1回限りのコード付きです。**ページの描画時に発行して `<a href>` へ埋め込まないでください**（60秒で切れます。切れたURLを開いた購入者は、Kuzilaの確認コードでの入場に進みます）。ボタンは押されたときに発行するルートへのリンクにし、prefetchされる仕組み（Next.jsの `<Link>` など）を使いません。
 - 返ったURLとコードを、アクセスログ・解析・エラー報告・レスポンスのキャッシュに残さないでください。
 - 送り先はAPIの応答と自分で決めたクリエイターIDだけで決め、リクエストのクエリ（`?next=` など）からは受け取りません（オープンリダイレクトを作らないため）。
-- `cozeni_customer` Cookieだけを転送します。Cookieが無い・不正ならAPIを呼ばずに `no_session` を投げます。APIの401も `no_session`、503は `unavailable`、通信の失敗は `network_error` / `timeout` です。`unavailable` などの障害を再入場の要求に変えないでください。
-- URLは構造で検証してから返します（httpsが必須、httpはloopbackだけ、userinfo・fragment無し、pathnameは `/portal/{クリエイターID}`、クエリは `cozeni_portal_code` の1個だけ）。`environment` か既知のAPIオリジンで本番・サンドボックスにつないでいれば、URLのオリジンがその環境の購入者面（上の「サンドボックス」の表の購入リンクのオリジン）と一致することも確かめます。`creatorId` を渡すと、URLのクリエイターIDが一致することも確かめます。合わなければ `invalid_response` を投げます。
+- `kuzila_customer` Cookieだけを転送します。Cookieが無い・不正ならAPIを呼ばずに `no_session` を投げます。APIの401も `no_session`、503は `unavailable`、通信の失敗は `network_error` / `timeout` です。`unavailable` などの障害を再入場の要求に変えないでください。
+- URLは構造で検証してから返します（httpsが必須、httpはloopbackだけ、userinfo・fragment無し、pathnameは `/portal/{クリエイターID}`、クエリはポータルの入場コード（`kuzila_portal_code`）の1個だけ）。`environment` か既知のAPIオリジンで本番・サンドボックスにつないでいれば、URLのオリジンがその環境の購入者面（上の「サンドボックス」の表の購入リンクのオリジン）と一致することも確かめます。`creatorId` を渡すと、URLのクリエイターIDが一致することも確かめます。合わなければ `invalid_response` を投げます。
 - コード無しのポータル（`{購入者面のオリジン}/portal/{クリエイターID}`）は、Kuzila側のセッションがあれば一覧を出し、無ければ確認コードでの入場へ進めます。サンドボックスでは購入者面のオリジンを `https://checkout-sandbox.kuzila.jp` にします。
 
 ## JavaScript / TypeScriptサーバーの導入例
@@ -491,7 +502,7 @@ export async function portal(request: Request): Promise<Response> {
 
 [`examples/nextjs`](examples/nextjs) は買い切り1商品・`/members` 1ページの実装例です（Next.js 16）。各境界で独立に認可します。
 
-`@nulogic/kuzila-sdk/next`（Next.js 15・16専用のサブパスexport。`next` をpeerDependencyとして要求、任意）が、`cozeni_code` の交換から、`enter_url` への自動リダイレクトと無限リダイレクトの停止までを行います。**このサブパスはNext.jsのバンドラ（webpack/turbopack）を通してのみ動作します。** root export（`@nulogic/kuzila-sdk` 本体）とCLIは素のNode ESMだけで動作し、この制約を持ちません。
+`@nulogic/kuzila-sdk/next`（Next.js 15・16専用のサブパスexport。`next` をpeerDependencyとして要求、任意）が、入場コード（`kuzila_code`）の交換から、`enter_url` への自動リダイレクトと無限リダイレクトの停止までを行います。**このサブパスはNext.jsのバンドラ（webpack/turbopack）を通してのみ動作します。** root export（`@nulogic/kuzila-sdk` 本体）とCLIは素のNode ESMだけで動作し、この制約を持ちません。
 
 ```ts
 // proxy.ts（Next.js 16。15では middleware.ts で `kuzilaProxy as middleware`）
@@ -539,9 +550,9 @@ export function GET() {
 
 | API | 振る舞い |
 |---|---|
-| `kuzilaProxy(request)` | `?cozeni_code` 付きのGETでコードを交換し、`cozeni_customer` を設定して、コードを除いた同じURLへ303で戻す。結果は1回だけ有効な `cozeni_handoff` Cookie（`ok` / `invalid_code` / `unavailable`、60秒）で伝え、次のリクエストではページへ通したうえで応答で消す |
+| `kuzilaProxy(request)` | `?kuzila_code` 付きのGETでコードを交換し、`kuzila_customer` を設定して、コードを除いた同じURLへ303で戻す。結果は1回だけ有効な `kuzila_handoff` Cookie（`ok` / `invalid_code` / `unavailable`、60秒）で伝え、次のリクエストではページへ通したうえで応答で消す |
 | `handleKuzilaHandoff(request, options?)` / `clearKuzilaHandoff(request, response)` | 既存のmiddleware / proxyと組み合わせる用。前者はコードの交換だけを行い `Response \| undefined` を返す。後者は既存の応答に印の消去を足す |
-| `requireEntitlement(productId)` | page専用。権利が無ければ `enter_url` へリダイレクトする。`cozeni_handoff` の印があればリダイレクトせず `AccessDenied` を投げる（印が `unavailable` なら理由も `unavailable`） |
+| `requireEntitlement(productId)` | page専用。権利が無ければ `enter_url` へリダイレクトする。`kuzila_handoff` の印があればリダイレクトせず `AccessDenied` を投げる（印が `unavailable` なら理由も `unavailable`） |
 | `entitlement(productId)` / `denialResponse(result, productId)` | Route Handler・Server Action用。リダイレクトしない |
 | `createCheckout({productId, email})` / `getCustomerState({email})` / `hasFeatureFlag({email, productId})` | Route Handler・Server Action用。機能フラグの購入画面の作成と購入者の照会（上の「機能フラグ」）。キーは環境変数 `KUZILA_API_KEY`、接続先は `KUZILA_ENVIRONMENT` から決める。設定が不正なら `invalid_input`。`NEXT_PUBLIC_KUZILA_API_KEY` があれば使わずに拒否する |
 | `portalRedirect(creatorId, options?)` | Route Handler用。購入者ポータルへのリンクを発行して302で送る。このサイトで入場していなければ、コード無しのその販売者のポータル（Kuzilaが確認コードでの入場へ進める）へ302。発行できなければ503（応答が合わない、たとえば返ったURLの販売者やオリジンが違うときは、クリエイターIDと `KUZILA_ENVIRONMENT` の確認を促す固定文をサーバーのログに出す）。`KUZILA_API_ORIGIN` で独自の接続先を使うときは購入者面のオリジンが分からないので、入場していなければ401を返す |
@@ -559,7 +570,7 @@ export function GET() {
 | 購入ボタン・購入者ポータルへのボタン | `app/page.tsx` |
 | 購入者ポータルへ送るルート | `app/portal/route.ts`（`portalRedirect`） |
 
-起動は `examples/nextjs` で `bun run dev`。`.env.example` のとおり `KUZILA_SITE_ORIGIN` を設定します。ハンドオフURLの `cozeni_code` はアクセスログに残さないでください。
+起動は `examples/nextjs` で `bun run dev`。`.env.example` のとおり `KUZILA_SITE_ORIGIN` を設定します。ハンドオフURLの入場コードはアクセスログに残さないでください。
 
 Next.js 15のmiddlewareは、リダイレクト先のループバックのホスト名（`127.0.0.1`）を `localhost` に書き換えます。Next.js 15のローカル開発では、`KUZILA_SITE_ORIGIN` とブラウザで開くURLを `localhost` に揃えてください（ホスト単位の購入者Cookieが届かなくなるため）。実在のドメインでは起きません。
 

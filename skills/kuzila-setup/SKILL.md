@@ -3,7 +3,7 @@ name: kuzila-setup
 description: Kuzila（@nulogic/kuzila-sdk）で有料コンテンツを販売する作業全般で使う。サイトへの購入ボタンと購入者限定ページの導入、アプリの機能を購入者だけに開く機能フラグの導入、商品の作成・価格や限定ページ・購入完了後の戻り先の変更、商品のアーカイブと復元、購入リンクの取得、「買えない」「もう売れる？」「審査は通った？」など販売状態の確認と原因の調査を扱う。
 license: MIT
 metadata:
-  kuzila-sdk-version: ">=0.10.0 <0.11.0"
+  kuzila-sdk-version: ">=0.11.0 <0.12.0"
 ---
 
 # Kuzila

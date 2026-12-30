@@ -2,6 +2,12 @@
 // CLI が受け取ったワンタイムコードで開発サーバーの限定ページに入れることを確かめ、返金する（V-22・V-26）。
 // ワンタイムコードと購入者の Cookie は、どの出力・エラーにも含めない。
 import {
+  CUSTOMER_COOKIE,
+  HANDOFF_CODES,
+  HANDOFF_MARKS,
+  LEGACY_CUSTOMER_COOKIE,
+} from "../buyer-names.js";
+import {
   failure,
   isLoopback,
   KuzilaError,
@@ -299,15 +305,19 @@ async function checkEntry(
 ): Promise<EntryResult> {
   const jar = new CookieJar();
   const first = pageUrl(site, page);
+  // Kuzilaが送る名前に合わせる（現在は旧名。SDKは新旧の両方を受け取る）。
   first.searchParams.set("cozeni_code", code);
   const response = await getPage(fetch, site, first, jar);
   if (!isRedirect(response))
     return {
       entered: false,
       reason: "handoff_not_handled",
-      hint: "サイトが `?cozeni_code=` を処理していません。proxy.ts（または middleware）で kuzilaProxy / handleKuzilaHandoff（旧名の cozeniProxy / handleCozeniHandoff も同じ）を使っているか、matcher が限定ページを含むか確かめてください。",
+      hint: "サイトが入場コードを処理していません。proxy.ts（または middleware）で kuzilaProxy / handleKuzilaHandoff（旧名の cozeniProxy / handleCozeniHandoff も同じ）を使っているか、matcher が限定ページを含むか確かめてください。",
     };
-  const mark = jar.get("cozeni_handoff");
+  // 印と購入者のCookieは、新旧の両方の名前を受け取る。
+  const mark = HANDOFF_MARKS.map((name) => jar.get(name)).find(
+    (value) => value !== undefined,
+  );
   if (mark === "invalid_code" || mark === "unavailable")
     return {
       entered: false,
@@ -319,10 +329,10 @@ async function checkEntry(
     };
   // 印は無限リダイレクトの停止用で、確認には要らない。付けたままだと、権利が無くても
   // requireEntitlement がリダイレクトせず200の拒否表示を返し、入れたかどうかを区別できない。
-  jar.delete("cozeni_handoff");
-  // 実際に送ったURLの複製から cozeni_code だけを消したものが、戻り先の期待値（再要求にも使う）。
+  for (const name of HANDOFF_MARKS) jar.delete(name);
+  // 実際に送ったURLの複製から入場コードだけを消したものが、戻り先の期待値（再要求にも使う）。
   const expected = new URL(first);
-  expected.searchParams.delete("cozeni_code");
+  for (const name of HANDOFF_CODES) expected.searchParams.delete(name);
   const target = resolveLocation(response, first);
   // Cookie はホスト単位で付く。別のホスト（127.0.0.1 と localhost など）へ移ったら、Cookie を送らずに止める。
   if (target && isLoopback(target) && target.hostname !== site.hostname)
@@ -344,11 +354,11 @@ async function checkEntry(
       reason: "unexpected_redirect",
       hint: "コードを除いた同じURLへ 303 で戻る想定でしたが、そうなりませんでした。ログイン画面など別のページへ送られていないか、KUZILA_SITE_ORIGIN（旧名 COZENI_SITE_ORIGIN）が開発サーバーのアドレスと一致しているかを確かめてください。",
     };
-  if (!jar.get("cozeni_customer"))
+  if (!jar.get(CUSTOMER_COOKIE) && !jar.get(LEGACY_CUSTOMER_COOKIE))
     return {
       entered: false,
       reason: "no_customer_cookie",
-      hint: "コードを交換しても、購入者の Cookie（cozeni_customer）が付きませんでした。proxy の実装と matcher を確かめてください。",
+      hint: "コードを交換しても、購入者の Cookie（kuzila_customer）が付きませんでした。proxy の実装と matcher を確かめてください。",
     };
   const shown = await getPage(fetch, site, expected, jar);
   if (shown.status === 200) return { entered: true };
@@ -380,7 +390,7 @@ async function checkUnpurchased(
   enterOrigin: string | undefined,
 ): Promise<UnpurchasedResult> {
   const url = pageUrl(site, page);
-  url.searchParams.delete("cozeni_code");
+  for (const name of HANDOFF_CODES) url.searchParams.delete(name);
   const response = await getPage(fetch, site, url, new CookieJar());
   const location = isRedirect(response)
     ? response.headers.get("Location")

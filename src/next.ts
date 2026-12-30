@@ -1,5 +1,5 @@
 // Next.js App Router専用のサブパスexport（@nulogic/kuzila-sdk/next）。Next.js 15・16に対応する。
-// ハンドオフ（cozeni_codeの交換とコード除去）をproxy / middlewareで、購入者の認可と
+// ハンドオフ（入場コードの交換とコード除去）をproxy / middlewareで、購入者の認可と
 // enter_urlへの自動リダイレクト、無限リダイレクトの停止条件をpageの入口で、
 // 購入者ポータルへの送り出しをRoute Handlerで行う。
 // 共通SDK本体（./index.ts）はフレームワーク非依存のまま維持し、
@@ -8,6 +8,13 @@ import "server-only";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { NextResponse } from "next/server";
+import {
+  CUSTOMER_COOKIE,
+  HANDOFF_MARKS,
+  handoffCodes,
+  LEGACY_CUSTOMER_COOKIE,
+  pickCustomerToken,
+} from "./buyer-names.js";
 import {
   type ClientOptions,
   type CustomerState,
@@ -18,6 +25,7 @@ import {
   enterRedirectUrl,
   type FeatureFlagMetadata,
   KuzilaError,
+  removeHandoffCode,
   trustedSiteUrl,
 } from "./index.js";
 import {
@@ -48,8 +56,17 @@ export interface NextEntitlementOptions
   productId: string;
 }
 
+type CookieStore = Awaited<ReturnType<typeof cookies>>;
+
+function storedToken(store: CookieStore): string | undefined {
+  return pickCustomerToken((name) => {
+    const value = store.get(name)?.value;
+    return value === undefined ? [] : [value];
+  });
+}
+
 /**
- * cookies()から`cozeni_customer`だけを取り出し、購入者の権利をKuzilaへ問い合わせる。
+ * cookies()から購入者のCookie（`kuzila_customer`。旧名も読む）だけを取り出し、購入者の権利をKuzilaへ問い合わせる。
  * Cookie無しでも呼び出せる（未認証がこのAPIの主要な入口のため）。
  * 想定外の例外（設定不備・通信障害）は内部で吸収し、unavailableとして返す。
  */
@@ -57,8 +74,7 @@ export async function nextEntitlement(
   options: NextEntitlementOptions,
 ): Promise<Entitlement> {
   try {
-    const store = await cookies();
-    const token = store.get("cozeni_customer")?.value;
+    const token = storedToken(await cookies());
     const client = createCustomerClient({
       apiOrigin: options.apiOrigin,
       fetch: options.fetch,
@@ -66,7 +82,7 @@ export async function nextEntitlement(
     });
     return await client.checkEntitlement({
       productId: options.productId,
-      cookieHeader: token ? `cozeni_customer=${token}` : undefined,
+      cookieHeader: token ? `${CUSTOMER_COOKIE}=${token}` : undefined,
     });
   } catch {
     return { entitled: false, reason: "unavailable" };
@@ -89,7 +105,7 @@ export class AccessDenied extends Error {
 
 /** 本番のAPIオリジン。KUZILA_ENVIRONMENT=sandbox でサンドボックス、開発時はKUZILA_API_ORIGINで上書きする。 */
 export const DEFAULT_API_ORIGIN = API_ORIGINS.production;
-const HANDOFF_COOKIE = "cozeni_handoff";
+const [HANDOFF_COOKIE] = HANDOFF_MARKS;
 const privateHeaders = {
   "Cache-Control": "private, no-store",
   "Referrer-Policy": "no-referrer",
@@ -179,8 +195,12 @@ function cookieValue(header: string | null, name: string): string | undefined {
  * proxyが次のリクエストを通さない設定でも、60秒で消える。
  */
 type HandoffMark = "ok" | "invalid_code" | "unavailable";
-function markCookie(value: HandoffMark | "", secure: boolean): string {
-  return `${HANDOFF_COOKIE}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${value ? 60 : 0}${secure ? "; Secure" : ""}`;
+function markCookie(
+  value: HandoffMark | "",
+  secure: boolean,
+  name: string = HANDOFF_COOKIE,
+): string {
+  return `${name}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${value ? 60 : 0}${secure ? "; Secure" : ""}`;
 }
 
 export interface HandoffOptions
@@ -189,6 +209,14 @@ export interface HandoffOptions
   apiOrigin?: string;
   /** 既定はKUZILA_SITE_ORIGIN。戻り先はこのオリジンに固定し、Hostヘッダーを信用しない。 */
   siteOrigin?: string;
+}
+
+/** 受信した要求に付いている印の名前（旧名も含む）。 */
+function receivedMarks(request: Request): string[] {
+  const header = request.headers.get("cookie");
+  return HANDOFF_MARKS.filter(
+    (name) => cookieValue(header, name) !== undefined,
+  );
 }
 
 /** 印の消去にSecureを付けるか。設定が不正でも印は消すため、受信URLで代用する。 */
@@ -214,26 +242,28 @@ export function clearKuzilaHandoff(
   request: Request,
   response: Response,
 ): Response {
-  if (cookieValue(request.headers.get("cookie"), HANDOFF_COOKIE) === undefined)
-    return response;
-  const clear = markCookie("", secureSite(request));
+  const marks = receivedMarks(request);
+  if (marks.length === 0) return response;
+  const secure = secureSite(request);
+  const append = (target: Response) => {
+    for (const name of marks)
+      target.headers.append("Set-Cookie", markCookie("", secure, name));
+    return target;
+  };
   try {
-    response.headers.append("Set-Cookie", clear);
-    return response;
+    return append(response);
   } catch {
     // Response.redirect()等はヘッダーを変更できないため、複製してから足す。
-    const copy = new Response(response.body, response);
-    copy.headers.append("Set-Cookie", clear);
-    return copy;
+    return append(new Response(response.body, response));
   }
 }
 
 /**
- * `?cozeni_code` 付きのGETを処理する。既存のmiddleware / proxyと組み合わせる用。
+ * 入場コード（`kuzila_code`。旧名の `cozeni_code` も同じ）付きのGETを処理する。既存のmiddleware / proxyと組み合わせる用。
  *
- * コードを交換して `cozeni_customer` を設定し、コードを除いた同じURL（自サイトのオリジン）へ
- * 303で戻す。結果は1回だけ有効な `cozeni_handoff` の印（ok / invalid_code / unavailable）で
- * 伝える。`cozeni_code` が無いリクエストではundefinedを返す（既存の処理をそのまま続ける）。
+ * コードを交換して `kuzila_customer` を設定し（旧名の `cozeni_customer` は消す）、コードを除いた同じURL（自サイトのオリジン）へ
+ * 303で戻す。結果は1回だけ有効な `kuzila_handoff` の印（ok / invalid_code / unavailable）で
+ * 伝える。コードが無いリクエストではundefinedを返す（既存の処理をそのまま続ける）。
  * 戻り値があれば、middleware / proxyはそれをそのまま返すこと。
  *
  * 次のリクエストで印を消すのは `clearKuzilaHandoff()` の役割。
@@ -243,7 +273,7 @@ export async function handleKuzilaHandoff(
   options: HandoffOptions = {},
 ): Promise<Response | undefined> {
   const url = new URL(request.url);
-  const codes = url.searchParams.getAll("cozeni_code");
+  const codes = handoffCodes(url);
   if (codes.length === 0 || request.method !== "GET") return undefined;
   const configuredSite = options.siteOrigin ?? siteOriginEnv();
 
@@ -253,9 +283,7 @@ export async function handleKuzilaHandoff(
     // （"//other.example" のようなパスでも別オリジンにならない）。
     target = trustedSiteUrl(configuredSite ?? "", "/");
     target.pathname = url.pathname;
-    const search = new URLSearchParams(url.search);
-    search.delete("cozeni_code");
-    target.search = search.size > 0 ? `?${search}` : "";
+    target.search = removeHandoffCode(url).search;
   } catch {
     // 戻り先を安全に決められないので、コードを交換しない（ログに値を残さない）。
     console.error(`[kuzila] ${siteOriginName()} を確認してください。`);
@@ -276,6 +304,10 @@ export async function handleKuzilaHandoff(
         timeoutMs: options.timeoutMs ?? 5000,
       }).exchangeHandoff(code);
       headers.append("Set-Cookie", customerCookie(token, target.origin));
+      headers.append(
+        "Set-Cookie",
+        `${LEGACY_CUSTOMER_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secure ? "; Secure" : ""}`,
+      );
       mark = "ok";
     } catch (error) {
       // 交換失敗では既存の購入者Cookieを変えない。コードや例外の本文は残さない。
@@ -297,7 +329,7 @@ export async function handleKuzilaHandoff(
  * export { kuzilaProxy as proxy } from "@nulogic/kuzila-sdk/next";
  * ```
  *
- * `cozeni_code` 付きのGETは `handleKuzilaHandoff()` で処理し、印が付いた次のリクエストは
+ * 入場コード付きのGETは `handleKuzilaHandoff()` で処理し、印が付いた次のリクエストは
  * ページへ通したうえで応答で印を消す。それ以外は何もしない。
  *
  * Next.jsは第2引数にイベントを渡すため、この関数は設定を受け取らない。
@@ -309,8 +341,7 @@ export async function kuzilaProxy(
 ): Promise<Response | undefined> {
   const handoff = await handleKuzilaHandoff(request);
   if (handoff) return handoff;
-  if (cookieValue(request.headers.get("cookie"), HANDOFF_COOKIE) === undefined)
-    return undefined;
+  if (receivedMarks(request).length === 0) return undefined;
   return clearKuzilaHandoff(request, NextResponse.next());
 }
 
@@ -337,8 +368,8 @@ export async function entitlement(
 
 export interface RequireEntitlementOptions extends NextEntitlementOptions {
   /**
-   * ハンドオフのコード交換直後（`cozeni_code`を処理した直後のリクエスト、または
-   * 交換失敗で`cozeni_error`が付いたリクエスト）であればtrueを渡す。無限リダイレクトを
+   * ハンドオフのコード交換直後（入場コードを処理した直後のリクエスト、または
+   * 0.3系の実装で交換失敗の`cozeni_error`が付いたリクエスト）であればtrueを渡す。無限リダイレクトを
    * 避けるため、この状態で拒否された場合はenter_urlがあっても再リダイレクトせず、
    * AccessDeniedを投げてサイト内の拒否表示に留める。
    */
@@ -350,7 +381,7 @@ export interface RequireEntitlementOptions extends NextEntitlementOptions {
  * 使わない（`entitlement()` + `denialResponse()`、またはplain objectを返す形を使う）。
  *
  * `requireEntitlement(productId)`: 権利があれば何もしない。無ければenter_urlへredirect()する。
- * ハンドオフ直後の印（`cozeni_handoff`）があればredirectせずAccessDeniedを投げる
+ * ハンドオフ直後の印（`kuzila_handoff`）があればredirectせずAccessDeniedを投げる
  * （無限リダイレクトの回避）。印が`unavailable`なら、交換障害を再入場の要求に変えないよう
  * 理由をunavailableにする。enter_urlが無い・判定不能のときもAccessDeniedを投げる。
  *
@@ -383,7 +414,10 @@ export async function requireEntitlement(
   if (result.entitled) return;
   let mark: string | undefined;
   try {
-    mark = (await cookies()).get(HANDOFF_COOKIE)?.value;
+    const store = await cookies();
+    mark = HANDOFF_MARKS.map((name) => store.get(name)?.value).find(
+      (value) => value !== undefined,
+    );
   } catch {
     // Cookieを読めない場合は印なしとして扱う（権利の判定自体は済んでいる）。
   }
@@ -478,7 +512,7 @@ export async function portalRedirect(
   if (!api) return misconfigured();
   let token: string | undefined;
   try {
-    token = (await cookies()).get("cozeni_customer")?.value;
+    token = storedToken(await cookies());
   } catch {
     // Cookieを読めない場合は未入場として扱う。
   }
@@ -489,7 +523,7 @@ export async function portalRedirect(
       timeoutMs: options.timeoutMs ?? 5000,
     }).createPortalLink({
       creatorId,
-      cookieHeader: token ? `cozeni_customer=${token}` : undefined,
+      cookieHeader: token ? `${CUSTOMER_COOKIE}=${token}` : undefined,
     });
     return new Response(null, {
       status: 302,

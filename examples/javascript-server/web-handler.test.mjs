@@ -99,10 +99,10 @@ test("限定ページのURLでコードを交換し、Cookieと印を付けて�
     "https://site.example.com/members?ref=mail",
   );
   const [customer, mark] = response.headers.getSetCookie();
-  assert.match(customer, /^cozeni_customer=customer\.token;.*HttpOnly/);
+  assert.match(customer, /^kuzila_customer=customer\.token;.*HttpOnly/);
   assert.match(
     mark,
-    /^cozeni_handoff=ok;.*Max-Age=60;.*HttpOnly; SameSite=Lax; Secure$/,
+    /^kuzila_handoff=ok;.*Max-Age=60;.*HttpOnly; SameSite=Lax; Secure$/,
   );
 });
 
@@ -127,7 +127,7 @@ test("交換の失敗は印で伝え、購入者Cookieを変えない", async ()
     );
     const cookies = response.headers.getSetCookie();
     assert.equal(cookies.length, 1);
-    assert.match(cookies[0], new RegExp(`^cozeni_handoff=${expected};`));
+    assert.match(cookies[0], new RegExp(`^kuzila_handoff=${expected};`));
   }
 });
 
@@ -142,7 +142,7 @@ test("印が付いたリクエストで拒否された場合、enter_urlへ再�
     });
     const response = await handle(
       new Request("https://site.example.com/members", {
-        headers: { Cookie: `cozeni_handoff=${mark}` },
+        headers: { Cookie: `kuzila_handoff=${mark}` },
       }),
     );
 
@@ -150,7 +150,7 @@ test("印が付いたリクエストで拒否された場合、enter_urlへ再�
     assert.equal(response.headers.has("Location"), false);
     assert.match(
       response.headers.get("Set-Cookie"),
-      /^cozeni_handoff=; .*Max-Age=0/,
+      /^kuzila_handoff=; .*Max-Age=0/,
     );
   }
 });
@@ -161,12 +161,12 @@ test("印が付いたリクエストで許可された場合は本文を返し�
   });
   const response = await handle(
     new Request("https://site.example.com/members", {
-      headers: { Cookie: "cozeni_customer=a.b.c; cozeni_handoff=ok" },
+      headers: { Cookie: "kuzila_customer=a.b.c; kuzila_handoff=ok" },
     }),
   );
 
   assert.equal(response.status, 200);
-  assert.match(response.headers.get("Set-Cookie"), /^cozeni_handoff=; /);
+  assert.match(response.headers.get("Set-Cookie"), /^kuzila_handoff=; /);
 });
 
 test("通常の拒否ではenter_urlへ1回だけリダイレクトする", async () => {
@@ -193,6 +193,8 @@ test("空または重複したhandoff codeをURLから除去する", async () =>
   for (const query of [
     "cozeni_code=",
     "cozeni_code=first&cozeni_code=second",
+    "kuzila_code=",
+    "kuzila_code=first&cozeni_code=second",
   ]) {
     const response = await handle(
       new Request(`https://site.example.com/members?${query}`),
@@ -205,7 +207,7 @@ test("空または重複したhandoff codeをURLから除去する", async () =>
     );
     assert.match(
       response.headers.get("Set-Cookie"),
-      /^cozeni_handoff=invalid_code;/,
+      /^kuzila_handoff=invalid_code;/,
     );
   }
 });
@@ -275,5 +277,23 @@ test("KUZILA_ENVIRONMENTで接続先を選び、不正な値なら起動時に�
       apiOrigin: "https://api.kuzila.jp",
       environment: "sandbox",
     }),
+  );
+});
+
+test("新しい名前の入場コードも交換し、戻り先から消す", async () => {
+  let code;
+  const handle = handler({
+    exchangeHandoff: async (value) => {
+      code = value;
+      return { token: "customer.token" };
+    },
+  });
+  const response = await handle(
+    new Request("https://site.example.com/members?kuzila_code=new-code"),
+  );
+  assert.equal(code, "new-code");
+  assert.equal(
+    response.headers.get("Location"),
+    "https://site.example.com/members",
   );
 });
